@@ -1,5 +1,11 @@
 # Week 1 Findings: NoOB Instrumentation & Extraction Feasibility
 
+> **Final verdict: GO, with structured-field extraction required for fan-out handoffs.** The
+> "Go/no-go" section below shows a draft NO-GO from a character-diff metric alone — it was
+> superseded after verification (source-code reading + field-level check) found the metric was
+> measuring the wrong thing for fan-out pairs. See **Verification** for the full reasoning; skip
+> straight there if short on time.
+
 ## Instrumentation
 
 - **Span names / content-bearing attributes actually emitted** (from `otel-attributes.md`):
@@ -161,28 +167,177 @@ measured confirmation that Suppression's "> K events" frequency-based approach (
 real signal to work with: the same large blocks repeat identically across N sibling prompts in
 a single run.
 
-## Go/no-go
+## Go/no-go (preliminary draft — superseded by Verification below)
 
-**Decision: NO-GO** — per the fixed threshold (≥80% of pairs ≥0.70 ratio, using forward for
-linear pairs and inverse for fan-out pairs, both fixed before this data was collected):
-**8/25 pairs (32.0%) met the bar — far short of the 80% requirement.**
+**Draft decision at first pass: NO-GO** — per the fixed threshold (≥80% of pairs ≥0.70 ratio,
+using forward for linear pairs and inverse for fan-out pairs, both fixed before this data was
+collected): **8/25 pairs (32.0%) met the bar — far short of the 80% requirement.**
 
-**Reasoning:** Linear handoffs (ba→sa, sa→architect) are flawlessly deterministic — 6/6 pairs at
-100.00%, the entire document is carried verbatim every time, no ambiguity. But linear pairs are
-only 6 of the 25 identified handoffs in this corpus; the majority (19/25) are the fan-out
-architect→file_generator pattern, and even under the metric specifically constructed to give
-that pattern a fair chance (stripping shared boilerplate before measuring recall), only 2/19
-(10.5%) clear 0.70 — most real content-bearing files land in a 30-70% band (partial, inconsistent
-carrying, not full loss but not reliable full recovery either), and files with genuinely minimal
-architect specs (`.gitignore`, `requirements.txt` — `exports`/`imports` both `"none"`) score 0%
-because there is a real, short answer's worth of content and the ≥50-char block-size floor can't
-register it, not because content was dropped. Even the supplementary "direct" structured-JSON
-metric — the single most favorable comparison possible, matching each generator's prompt against
-exactly its own manifest slice — only reaches 6/19 (31.6%). Three independent metrics on the
-fan-out pattern converge on the same conclusion: substantial paraphrasing/reformatting happens
-between architect's structured plan and each file's generation prompt, not just wrapper-text
-padding around a verbatim copy. Deterministic exact/near-exact matching is not a reliable
-extraction mechanism for this — the majority — handoff pattern.
+**Draft reasoning:** Linear handoffs (ba→sa, sa→architect) are flawlessly deterministic — 6/6
+pairs at 100.00%. But linear pairs are only 6 of 25 identified handoffs; the majority (19/25) are
+the fan-out architect→file_generator pattern, and even under the metric specifically constructed
+to give that pattern a fair chance (stripping shared boilerplate before measuring recall), only
+2/19 (10.5%) cleared 0.70.
+
+**This draft turned out to be measuring the wrong thing for the fan-out case — see Verification.**
+It is left in place, struck through in spirit but not in text, because the *investigation that
+overturned it* is itself part of this week's evidence: a plausible-looking, carefully-constructed
+character-diff metric produced a confidently wrong answer, and only reading the producer's actual
+source code caught it. That is a finding in its own right about how NOT to build the extraction
+detector — see "Requirement for Week 2" in Verification below.
+
+## Verification
+
+Three checks, run against the draft NO-GO before finalizing it, per instruction not to accept a
+character-diff-only verdict on the fan-out pattern without first checking whether NoOB's own code
+assembles the generator prompt programmatically from Architect's structured fields.
+
+### 1. How `file_generator_node`'s prompt is actually built (source, not inference)
+
+`graph.py:47-53` (the `Send()` call that fans `architect_node`'s output out to each
+`file_generator_node` invocation):
+
+```python
+Send(
+    "file_generator_node",
+    {
+        ...
+        "description": entry["description"],
+        "exports": entry.get("exports", "none"),
+        "imports": entry.get("imports", "none"),
+        ...
+    },
+)
+```
+
+`developer.py:358-376` (`_generate_file`, non-fix-mode prompt construction):
+
+```python
+messages = [
+    SystemMessage(content=_build_system_prompt(stack_cat, path)),
+    HumanMessage(
+        content=(
+            f"Stack: {task['target_stack']}\n\n"
+            + (f"Business Requirements ...:\n{brd_doc}\n\n" if brd_doc else "")
+            + (f"Technical Specification:\n{tech_spec}\n\n" if tech_spec else "")
+            + f"{interface_ref}\n\n"
+            f"Architecture Plan (summary):\n{arch_plan}\n\n"
+            f"File to generate:\n"
+            f"  Path: {path}\n"
+            f"  Description: {task['description']}\n"
+            f"  This file's exports: {task.get('exports', 'none')}\n"
+            f"  This file's imports: {task.get('imports', 'none')}\n\n"
+            "Generate the complete file content now:"
+        )
+    ),
+]
+```
+
+`graph_utils.py:107-119` (`build_interface_reference`, called to produce `interface_ref` above):
+
+```python
+def build_interface_reference(contracts, current_path, header="=== Full Project Interface Reference ==="):
+    if not contracts:
+        return ""
+    lines = [header]
+    for path, contract in contracts.items():
+        marker = " ← THIS FILE" if path == current_path else ""
+        lines.append(f"  {path}: {contract}{marker}")
+    return "\n".join(lines)
+```
+
+**There is no LLM call anywhere in this path.** `entry["description"]`/`entry.get("exports")`/
+`entry.get("imports")` are parsed directly out of architect's own JSON response
+(`architect.py:197,258,435`, `parsed["file_manifest"]`) and threaded through as plain Python
+dict values, f-string-interpolated verbatim into both the per-file "File to generate:" block and
+the all-files "Full Project Interface Reference" block. `arch_plan` is the same story — truncated
+to 2000 chars, never rephrased.
+
+**Empirical confirmation, decoded values not raw text** (per instruction — checked field-by-field
+containment, not text-diff): across all 19 fan-out calls in the corpus, for every non-empty,
+non-`"none"` `description`/`exports`/`imports` field in Architect's parsed `file_manifest`,
+**37/37 (100%)** are present as an exact substring in that file's generator prompt.
+
+### 2. Block-size threshold sensitivity (the inverse/variable-part metric only)
+
+| `min_block_size` | Fan-out pairs passing ≥0.70 | Pass rate |
+|---|---|---|
+| 50 (original) | 2/19 | 10.5% |
+| 30 | 5/19 | 26.3% |
+| 20 | 9/19 | 47.4% |
+
+Pass rate roughly quadruples between 50 and 20 chars. This is the smoking gun for why the
+draft metric disagreed with the field-level check: `description`/`exports`/`imports` values are
+individually often shorter than 50 characters (e.g. a 35-char export list) — a **100%-faithful,
+byte-for-byte copy of a short field registers as zero match** once it falls under the block-size
+floor. The SequenceMatcher-based ratio is not measuring "how much content survived," it's
+measuring "how much content survived *and exceeded an arbitrary length floor*" — a real
+methodological flaw in the paper-prototype's metric, not a property of the data.
+
+### 3. What's actually in the uncovered residual — one worked example, with quotes (run-1, `app.js`)
+
+Same case examined in the original draft (68.88% inverse at threshold=50), reinterpreted now that
+the mechanism is known. Variable part after stripping siblings-shared boilerplate: 241 chars.
+Architect-covered (verbatim field values): 166 chars. **Uncovered: 75 chars — verified, by
+reading the source above, to be 100% NoOB's own static template text, not paraphrased content and
+not SA-state leakage:**
+
+```
+ ← THIS FILEapp.js
+  Description: 
+
+Generate the complete file content now:
+```
+
+- `" ← THIS FILE"` — literal string from `graph_utils.py:117`'s `marker` variable.
+- `"app.js\n  Description: "` — the path/label boilerplate from `developer.py`'s f-string
+  template (`f"  Path: {path}\n  Description: {task['description']}\n"`) — the field VALUE that
+  follows `"Description: "` (`"Core application logic for task management, localStorage sync,
+  and event handling"`) *is* in the covered 166 chars; only the literal label word survives as
+  "uncovered" because SequenceMatcher's block boundary falls at the `\n` between them.
+- `"Generate the complete file content now:"` — the closing instruction, `developer.py:373`,
+  identical in every call regardless of file or project — hardcoded NoOB template, not
+  content-bearing.
+
+**Zero SA-state leakage into this residual either** — SA's `tech_spec` is a separate, much
+larger, verbatim block (truncated to 1500 chars) that appears identically in every sibling
+generator prompt within the run, so `strip_shared_blocks()` correctly classifies it as
+run-level boilerplate (real content, faithfully carried, just not part of *this file's*
+variable-part computation by construction — it would show up if the "linear-pair" forward
+metric were run against it, and that metric already confirmed 100% verbatim carrying for
+BA→SA and SA→Architect).
+
+### Revised verdict: **GO — with structured-field extraction, not generic text-diff extraction**
+
+The draft NO-GO measured the wrong mechanism for the fan-out case. Architect's structured JSON
+output reaches `file_generator_node` through plain Python field access and string
+interpolation — there is no LLM rephrasing step between the two nodes. Verified two ways: (a)
+reading the actual source path end-to-end (Verification §1) and (b) a 100% (37/37) field-level
+exact-substring check across every fan-out call in the corpus. The one concrete example inspected
+in full (§3) shows the entire uncovered residual is NoOB's own static prompt scaffolding, not
+lost or reworded Architect content.
+
+**This changes the requirement placed on Week 2's extraction design, not just the go/no-go
+label:** deterministic extraction is not merely feasible for this handoff pattern — it is the
+*correct* representation of the data, because the pipeline already carries state as structured
+JSON internally. **Extraction must be structure-aware** (parse the producer's JSON/state fields,
+check field-level containment against consumer prompts) rather than generic character-diff. A
+generic text-diff approach — including this week's own paper-prototype `compare_handoff.py` —
+systematically undercounts true fidelity for exactly the reason §2 demonstrates: individually
+short, individually-faithful fields fall below any reasonable block-size floor. Linear pairs
+(ba→sa, sa→architect) don't need this refinement — whole-document forward matching already
+measured them at 100% — but fan-out pairs do.
+
+**Scope note — do not over-generalize:** this verification covers `architect→file_generator`
+specifically, the one fan-out pattern actually present in this corpus, via direct code reading of
+that one path. It has **not** been verified for other transitions that may or may not follow the
+same programmatic-passthrough design — `reflect_node`'s fix-mode handoff to `file_generator_node`
+(`FIX_MODE_PROMPT` branch in `developer.py`, lines 325-357, not inspected here),
+`qa_node`→`code_fixer_node` (never observed in this corpus at all — see Corpus limitations),
+or `memory_node`'s cross-session retrieval. Week 2 should confirm each new handoff shape's actual
+assembly code before assuming this pattern generalizes, exactly as this verification did for
+`architect→file_generator` — that is the reusable methodology this week produced, arguably more
+valuable than either single number.
 
 ## Corpus limitations (read before citing any number above)
 
@@ -228,17 +383,24 @@ extraction mechanism for this — the majority — handoff pattern.
       version matrix, currently one row: `0.62.1` → consolidated JSON, not indexed
       attributes) and must not assume the 3-level smoke-test nesting holds in a compiled
       LangGraph pipeline (see Instrumentation gap #1).
-- [x] **NO-GO: per spec §10, Weeks 3-5 of the existing plan (spec §7) need re-scoping to
-      fold in an LLM-judge extraction stage** — flag this explicitly, do not silently
-      continue with the original deterministic-only plan. The linear-handoff case (ba→sa,
-      sa→architect) could still legitimately use a cheap deterministic path (100% match,
-      3 for 3, zero ambiguity), so a hybrid design — deterministic for linear producer→
-      single-consumer handoffs, LLM-judge for fan-out producer→many-consumers handoffs —
-      is worth scoping explicitly rather than treating this as a uniform all-or-nothing
-      go/no-go across every handoff shape.
-- [ ] **Run 4 / `code_fixer_node` evidence gap:** not resolved this week. Since the verdict
-      is already NO-GO independent of whether `code_fixer_node` attribution works, running
-      a 4th trace for that purpose alone is deferred to whenever Week 2's LLM-judge-hybrid
-      scoping happens — at that point the model-selection question (NVIDIA nemotron's
-      reasoning-token overhead, possibly a different model/key) should be revisited
-      together, not run under today's constraints just to fill this one gap.
+- [x] **GO (per Verification): deterministic extraction proceeds, but spec §4's extraction
+      design must be structure-aware, not generic-text-diff.** Concretely, Week 2's extraction
+      task needs two code paths, not a hybrid of deterministic-vs-probabilistic: (1) linear
+      producer→single-consumer handoffs (ba→sa, sa→architect) — whole-document forward match,
+      already 100% reliable, cheap; (2) fan-out producer→many-consumer handoffs
+      (architect→file_generator, confirmed; other fan-out shapes unconfirmed, see Verification
+      §"Scope note") — parse the producer's structured output, extract the fields the consumer's
+      prompt-assembly code actually threads through (read that code first, per this week's
+      methodology), and check field-level containment. An LLM-judge fallback is not established
+      as *necessary* by this week's evidence — it may still be worth having for handoff shapes
+      Week 2 discovers are genuinely free-text-paraphrased, but that has not been demonstrated
+      for anything in this corpus. Do not default to LLM-judge before checking whether the
+      producer→consumer path is source-code-traceable the way `architect→file_generator` was.
+- [ ] **Run 4 / `code_fixer_node` evidence gap:** still not resolved this week — deliberately
+      not run, per instruction. Since the verdict is now GO, the priority shifts: Week 2 should
+      confirm, by reading `graph.py`'s `qa_node`→`code_fixer_node` `Send()` construction and
+      `developer.py`'s `FIX_MODE_PROMPT` branch (same methodology as this Verification section),
+      whether that handoff is *also* programmatic field-passthrough before assuming it needs
+      LLM-judge treatment. A 4th real trace remains useful for confirming this in practice, but
+      is no longer gating a go/no-go decision — it can be scheduled alongside Week 2's model
+      question (NVIDIA nemotron's reasoning-token overhead, possibly a different model/key).
