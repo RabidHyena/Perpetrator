@@ -1,0 +1,51 @@
+from datetime import datetime, timezone
+
+from perpetrator.models import Event, EventKind, Payload, PayloadMessage
+
+
+def test_payload_flat_text_joins_message_contents_in_order():
+    p = Payload(messages=[
+        PayloadMessage(role="system", content="You are helpful. "),
+        PayloadMessage(role="user", content="Hi"),
+    ])
+    assert p.flat_text() == "You are helpful. Hi"
+    assert p.truncated_at_capture is False
+
+
+def test_payload_message_is_json_is_per_message_not_per_payload():
+    p = Payload(messages=[
+        PayloadMessage(role="user", content="plain text", is_json=False),
+        PayloadMessage(role="assistant", content='{"ok": true}', is_json=True),
+    ])
+    assert p.messages[0].is_json is False
+    assert p.messages[1].is_json is True
+
+
+def test_event_round_trip_json():
+    ev = Event(
+        id="span-1",
+        trace_id="trace-1",
+        parent_id=None,
+        agent="ba",
+        kind=EventKind.LLM_CALL,
+        t_start=datetime(2026, 7, 12, tzinfo=timezone.utc),
+        t_end=datetime(2026, 7, 12, 0, 0, 5, tzinfo=timezone.utc),
+        inputs=Payload(messages=[PayloadMessage(role="user", content="prompt")]),
+        outputs=Payload(messages=[PayloadMessage(role="assistant", content="completion")]),
+        tokens_in=10,
+        tokens_out=20,
+        tokens_unreliable=False,
+        cost_usd=None,
+        status="ok",
+        attrs={"gen_ai.request.model": "some-model"},
+    )
+    dumped = ev.model_dump_json()
+    restored = Event.model_validate_json(dumped)
+    assert restored == ev
+    assert restored.inputs.flat_text() == "prompt"
+    assert restored.kind == EventKind.LLM_CALL
+
+
+def test_event_kind_has_no_handoff_member():
+    # spec 3.1: handoff is a Week 3 inference, not a raw EventKind — must not exist here.
+    assert not hasattr(EventKind, "HANDOFF")
