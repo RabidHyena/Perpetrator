@@ -47,7 +47,12 @@ def parse_trace_file(path: Path) -> ParseResult:
         for detect, build in _SCHEMA_ROWS:
             if detect(span):
                 matched = True
-                event = build(span, by_id, trace_id)
+                try:
+                    event = build(span, by_id, trace_id)
+                except Exception as exc:
+                    result.skipped += 1
+                    result.warnings.append(f"span {span.get('spanId')} raised {exc!r} while building Event")
+                    break
                 if event is not None:
                     result.events.append(event)
                 else:

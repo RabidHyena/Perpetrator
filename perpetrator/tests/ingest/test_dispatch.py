@@ -18,3 +18,45 @@ def test_parse_trace_file_unrecognized_schema_skips_not_crashes(tmp_path):
     # a span with no recognizable gen_ai schema and no known kind is skipped, not fatal
     assert result.skipped >= 0
     assert isinstance(result.warnings, list)
+
+
+def test_parse_trace_file_malformed_matched_span_skips_not_crashes(tmp_path):
+    """Span matching schema_v1 but missing required fields raises exception
+    during build — should be caught, skipped with warning, not crash whole parse."""
+    malformed = tmp_path / "malformed.json"
+    # Span has gen_ai.input.messages (matches schema_v1.detect) but is missing
+    # startTimeUnixNano which build_event indexes directly, causing KeyError
+    span_json = {
+        "resourceSpans": [
+            {
+                "scopeSpans": [
+                    {
+                        "spans": [
+                            {
+                                "spanId": "malformed_span",
+                                "traceId": "abc123",
+                                "name": "llm_call",
+                                # missing startTimeUnixNano — will cause KeyError in build_event
+                                "endTimeUnixNano": "2000000000",
+                                "attributes": [
+                                    {
+                                        "key": "gen_ai.input.messages",
+                                        "value": {"stringValue": '[]'},
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+    import orjson
+    malformed.write_text(orjson.dumps(span_json).decode("utf-8"))
+
+    result = parse_trace_file(malformed)
+    # Should not raise; instead skip the malformed span
+    assert result.skipped == 1
+    assert len(result.warnings) == 1
+    assert "raised" in result.warnings[0]
+    assert "KeyError" in result.warnings[0]

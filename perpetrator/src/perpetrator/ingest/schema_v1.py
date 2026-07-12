@@ -13,10 +13,6 @@ _OUTPUT_KEY = "gen_ai.output.messages"
 _SYSTEM_KEY = "gen_ai.system_instructions"
 _EXECUTE_TASK_RE = re.compile(r"^execute_task (\S+)_node$")
 
-# Old default OTel SDK attribute-count limit — spans anywhere near this
-# suggest the OTEL_ATTRIBUTE_COUNT_LIMIT override wasn't picked up at capture
-# time (see research/week1/check_attribute_limits.py, same threshold).
-_NEAR_OLD_DEFAULT_LIMIT = 120
 
 
 def detect(span: dict) -> bool:
@@ -142,10 +138,6 @@ def build_event(span: dict, by_id: dict[str, dict], trace_id: str) -> Event | No
     tokens_out, out_unreliable = _validate_token_field(
         attrs.get("gen_ai.usage.output_tokens"), attrs.get("gen_ai.request.max_tokens")
     )
-
-    count = len(span.get("attributes", []))
-    # NEAR_OLD_DEFAULT_LIMIT check is a capture-time integrity signal, not a
-    # per-Event field — surfaced via the caller's warnings list, not stored here.
 
     return Event(
         id=span["spanId"],
