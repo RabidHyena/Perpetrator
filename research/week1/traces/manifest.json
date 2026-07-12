@@ -50,6 +50,23 @@
       "duration_seconds": 1803,
       "pipeline_exit_code": 1,
       "trace_file_bytes": 671693
+    },
+    {
+      "file": "pilot-llama33-70b.json",
+      "idea": "simple todo list web app",
+      "provider": "nvidia",
+      "model": "meta/llama-3.3-70b-instruct",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "fd957872c2527ecf3538f39cd2abd0e91f508aa1",
+      "duration_seconds": 878,
+      "pipeline_exit_code": 1,
+      "trace_file_bytes": 487985
     }
   ]
 }
