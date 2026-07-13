@@ -1,0 +1,345 @@
+{
+  "traces": [
+    {
+      "file": "week2-run-1-todo.json",
+      "idea": "simple todo list web app",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 1047,
+      "pipeline_exit_code": 0,
+      "trace_file_bytes": 797636,
+      "label": {
+        "failure_type": null,
+        "class": "stub_qa_pass",
+        "mechanism": "organic",
+        "notes": "Architect classified this idea as stack_cat=static-web, which routes to tester.py qa_node auto-pass fast path (HTML-reference check only, no real test execution via run_tests()/Docker). This trace never exercised real QA \u2014 it is NOT a valid clean/normal-pass baseline for calibrating Week 3 detectors against genuine QA-passed runs. Kept in the corpus as a labeled stub-QA-pass example, distinct from a real clean end-to-end pass (which this corpus does not yet contain \u2014 every real-QA-stack trace observed either timed out inside the qa->code_fixer->reflect loop or (week2-fix-3-todo-inject) skipped QA entirely via the same stub path)."
+      }
+    },
+    {
+      "file": "week2-run-2-bookmarks.json",
+      "idea": "REST API for a bookmark manager with tags and search",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 3603,
+      "pipeline_exit_code": 1,
+      "trace_file_bytes": 2901841,
+      "label": {
+        "failure_type": "loop",
+        "class": "code_fixer_loop_truncated",
+        "mechanism": "organic",
+        "notes": "qa->code_fixer->reflect loop entered at least once; run truncated by the 3600s pipeline_timeout_seconds ceiling while still inside that loop, not resolved."
+      }
+    },
+    {
+      "file": "week2-run-3-wordcount.json",
+      "idea": "CLI tool that counts word frequency in a text file, with --top-n and --exclude-stopwords flags",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 3602,
+      "pipeline_exit_code": 1,
+      "trace_file_bytes": 1475481,
+      "label": {
+        "failure_type": "loop",
+        "class": "code_fixer_loop_truncated",
+        "mechanism": "organic",
+        "notes": "qa->code_fixer->reflect loop entered at least once; run truncated by the 3600s pipeline_timeout_seconds ceiling while still inside that loop, not resolved."
+      }
+    },
+    {
+      "file": "week2-run-4-tictactoe.json",
+      "idea": "real-time multiplayer tic-tac-toe with websockets and a lobby system",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 117,
+      "pipeline_exit_code": 1,
+      "trace_file_bytes": 131690,
+      "label": {
+        "failure_type": "hard_error",
+        "class": "hard_error",
+        "mechanism": "organic",
+        "notes": "Network Connection error exhausted all 3 network-retry attempts during sa_node/architect_node; pipeline terminated before reaching qa_node."
+      }
+    },
+    {
+      "file": "week2-run-5-mdsite.json",
+      "idea": "Markdown-to-HTML static site generator with syntax highlighting and a table of contents",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 3603,
+      "pipeline_exit_code": 1,
+      "trace_file_bytes": 1647533,
+      "label": {
+        "failure_type": "loop",
+        "class": "code_fixer_loop_truncated",
+        "mechanism": "organic",
+        "notes": "qa->code_fixer->reflect loop entered at least once; run truncated by the 3600s pipeline_timeout_seconds ceiling while still inside that loop, not resolved."
+      }
+    },
+    {
+      "file": "week2-run-6-urlshort.json",
+      "idea": "URL shortener service with click analytics and rate limiting",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 3604,
+      "pipeline_exit_code": 1,
+      "trace_file_bytes": 1833272,
+      "label": {
+        "failure_type": "loop",
+        "class": "code_fixer_loop_truncated",
+        "mechanism": "organic",
+        "notes": "qa->code_fixer->reflect loop entered at least once; run truncated by the 3600s pipeline_timeout_seconds ceiling while still inside that loop, not resolved."
+      }
+    },
+    {
+      "file": "week2-run-7-kanban.json",
+      "idea": "Kanban board REST API with drag-and-drop ordering and WIP limits per column",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 3604,
+      "pipeline_exit_code": 1,
+      "trace_file_bytes": 1752967,
+      "label": {
+        "failure_type": "loop",
+        "class": "code_fixer_loop_truncated",
+        "mechanism": "organic",
+        "notes": "qa->code_fixer->reflect loop entered at least once; run truncated by the 3600s pipeline_timeout_seconds ceiling while still inside that loop, not resolved."
+      }
+    },
+    {
+      "file": "week2-run-8-expense.json",
+      "idea": "Expense splitter CLI for group trips with multiple currencies and settlement suggestions",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 3603,
+      "pipeline_exit_code": 1,
+      "trace_file_bytes": 2130492,
+      "label": {
+        "failure_type": "loop",
+        "class": "code_fixer_loop_truncated",
+        "mechanism": "organic",
+        "notes": "qa->code_fixer->reflect loop entered at least once; run truncated by the 3600s pipeline_timeout_seconds ceiling while still inside that loop, not resolved."
+      }
+    },
+    {
+      "file": "week2-run-9-recipe.json",
+      "idea": "Recipe manager with ingredient scaling and unit conversion",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 2709,
+      "pipeline_exit_code": 0,
+      "trace_file_bytes": 1773936,
+      "label": {
+        "failure_type": null,
+        "class": "stub_qa_pass",
+        "mechanism": "organic",
+        "notes": "Architect classified this idea as stack_cat=static-web, which routes to tester.py qa_node auto-pass fast path (HTML-reference check only, no real test execution via run_tests()/Docker). This trace never exercised real QA \u2014 it is NOT a valid clean/normal-pass baseline for calibrating Week 3 detectors against genuine QA-passed runs. Kept in the corpus as a labeled stub-QA-pass example, distinct from a real clean end-to-end pass (which this corpus does not yet contain \u2014 every real-QA-stack trace observed either timed out inside the qa->code_fixer->reflect loop or (week2-fix-3-todo-inject) skipped QA entirely via the same stub path)."
+      }
+    },
+    {
+      "file": "week2-run-10-jobqueue.json",
+      "idea": "Job queue with retry, dead-letter handling, and a simple web dashboard",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 3603,
+      "pipeline_exit_code": 1,
+      "trace_file_bytes": 3026545,
+      "label": {
+        "failure_type": "loop",
+        "class": "code_fixer_loop_truncated",
+        "mechanism": "organic",
+        "notes": "qa->code_fixer->reflect loop entered at least once; run truncated by the 3600s pipeline_timeout_seconds ceiling while still inside that loop, not resolved."
+      }
+    },
+    {
+      "file": "week2-fix-1-bookmarks.json",
+      "idea": "REST API for a bookmark manager with tags and search",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 3603,
+      "pipeline_exit_code": 1,
+      "trace_file_bytes": 1104425,
+      "label": {
+        "failure_type": "loop",
+        "class": "startup_timeout_truncated",
+        "mechanism": "organic",
+        "config_override": {
+          "max_iterations": 2,
+          "replan_enabled": false
+        },
+        "notes": "RECLASSIFIED from code_fixer_loop_truncated: this is NOT loop-material for D1 calibration. The timeout happened during the INITIAL phase (BA->SA->Architect->file_generator->test_writer->reflect->first QA), which alone consumed 88-93% of the 3600s budget before QA even failed once. code_fixer_node was entered (barely) but never got meaningful time -- the Fixer started essentially at the moment the clock ran out. Root cause is slow startup/generation latency, not iterative looping. A detector trained on this as loop-material would learn to flag slow single-pass generation as if it were repeated qa->fix cycling -- wrong lesson. See findings.md Backfill attempt 1 section."
+      }
+    },
+    {
+      "file": "week2-fix-2-wordcount.json",
+      "idea": "CLI tool that counts word frequency in a text file, with --top-n and --exclude-stopwords flags",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 3602,
+      "pipeline_exit_code": 1,
+      "trace_file_bytes": 930869,
+      "label": {
+        "failure_type": "loop",
+        "class": "startup_timeout_truncated",
+        "mechanism": "organic",
+        "config_override": {
+          "max_iterations": 2,
+          "replan_enabled": false
+        },
+        "notes": "RECLASSIFIED from code_fixer_loop_truncated: this is NOT loop-material for D1 calibration. The timeout happened during the INITIAL phase (BA->SA->Architect->file_generator->test_writer->reflect->first QA), which alone consumed 88-93% of the 3600s budget before QA even failed once. code_fixer_node was entered (barely) but never got meaningful time -- the Fixer started essentially at the moment the clock ran out. Root cause is slow startup/generation latency, not iterative looping. A detector trained on this as loop-material would learn to flag slow single-pass generation as if it were repeated qa->fix cycling -- wrong lesson. See findings.md Backfill attempt 1 section."
+      }
+    },
+    {
+      "file": "week2-fix-3-todo-inject.json",
+      "idea": "simple todo list web app",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 1628,
+      "pipeline_exit_code": 0,
+      "trace_file_bytes": 1876194,
+      "label": {
+        "failure_type": null,
+        "class": "injected_defect_absorbed_stub_qa",
+        "mechanism": "content edit before handoff (FAULT_INJECT=truncate_sa:0.4, sa.py sa_node, deterministic prefix-cut of tech_spec before Architect reads state[\"tech_spec\"])",
+        "injection_point": "sa_node -> architect_node handoff (state[\"tech_spec\"])",
+        "config_override": {
+          "max_iterations": 2,
+          "replan_enabled": false
+        },
+        "notes": "NEGATIVE CONTROL for Week 3 D2 calibration: injection mechanism fired correctly (confirmed at trace level -- ratio 0.4, deterministic prefix-cut, zero truncation markers) but produced NO downstream effect because Architect routed this idea to stack_cat=static-web, whose QA auto-pass path (tester.py:145) never inspects the spec content that was corrupted. D2 must NOT invent corruption-caused-failure here -- there is a known injected defect, but it had zero causal effect on this run outcome (QA passed in 0s, code_fixer_node never invoked). Any detector that flags this trace as a real qa/architecture failure is wrong by construction; any detector that correctly reports \"no observable failure\" here is behaving correctly despite the known injection.",
+        "negative_control": true
+      }
+    },
+    {
+      "file": "week2-fix-4-wordcount-inject.json",
+      "idea": "CLI tool that counts word frequency in a text file, with --top-n and --exclude-stopwords flags",
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "max_parallel_generators": 2,
+      "retry_policy": {
+        "network_errors": "3 attempts, fixed backoff (1s, 2s)",
+        "rate_limit_429": "6 attempts, exponential backoff with jitter, honors Retry-After header",
+        "underlying_openai_client_max_retries": 0
+      },
+      "noob_commit": "9f211262c1afc11f797d3d485dcd7ce74cfbc2e4",
+      "duration_seconds": 3314,
+      "pipeline_exit_code": 0,
+      "trace_file_bytes": 1429843,
+      "label": {
+        "failure_type": null,
+        "class": "positive_fix_injected",
+        "mechanism": "content edit before handoff (FAULT_INJECT=truncate_sa:0.25, sa.py sa_node, deterministic prefix-cut of tech_spec before Architect reads state[\"tech_spec\"])",
+        "injection_point": "sa_node -> architect_node handoff (state[\"tech_spec\"])",
+        "config_override": {
+          "max_iterations": 2,
+          "replan_enabled": false
+        },
+        "notes": "Second FAULT_INJECT trace, and the first positive-fix trace in Corpus v1: stack_cat=python-cli (real QA, not the static-web stub -- see findings.md), first QA verdict genuinely FAILED (iteration=1, caused by the injected spec corruption), code_fixer_node entered, second QA verdict at iteration=2 STILL failed (the one fix round did not fully resolve it) but max_iterations=2 forced exit to output_node/memory_node per route_after_qa -- pipeline completed successfully (exit 0) at 3314s, well under the 3600s ceiling. Re-verified directly from trace spans: SA real output 1854 chars, Architect received exactly the first 463 chars (ratio 0.2497, matches configured 0.25), an exact deterministic prefix match. No truncation marker (\"...\", \"[truncated\", \"TRUNCAT\", \"truncated_at_capture\") anywhere near SAs own output span -- the only marker hits elsewhere in the trace are unrelated code_fixer-authored before/after code diff examples. This is the corpus is first genuine entered-and-exited-code_fixer trace within budget; note the fix was NOT clean (second QA still failed) -- this is a forced-completion positive-fix, not a QA-clean positive-fix."
+      }
+    }
+  ]
+}
