@@ -454,7 +454,6 @@ name = "perpetrator"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "datasketch" },
     { name = "orjson" },
     { name = "pydantic" },
 ]
@@ -465,17 +464,20 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+fuzzy = [
+    { name = "datasketch" },
+]
 
 [package.metadata]
 requires-dist = [
-    { name = "datasketch", specifier = ">=1.6" },
+    { name = "datasketch", marker = "extra == 'fuzzy'", specifier = ">=1.6" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
     { name = "orjson", specifier = ">=3.10" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.5" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["dev", "fuzzy"]
 
 [[package]]
 name = "pluggy"
