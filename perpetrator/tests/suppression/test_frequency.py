@@ -4,7 +4,7 @@ from perpetrator.models import Event, EventKind, Payload, PayloadMessage
 from perpetrator.suppression import find_background
 
 
-def _make_event(event_id: str, text: str) -> Event:
+def _make_event(event_id: str, text: str, role: str = "system") -> Event:
     return Event(
         id=event_id,
         trace_id="t1",
@@ -13,7 +13,7 @@ def _make_event(event_id: str, text: str) -> Event:
         kind=EventKind.LLM_CALL,
         t_start=datetime(2026, 1, 1, tzinfo=timezone.utc),
         t_end=datetime(2026, 1, 1, 0, 0, 1, tzinfo=timezone.utc),
-        inputs=Payload(messages=[PayloadMessage(role="user", content=text)]),
+        inputs=Payload(messages=[PayloadMessage(role=role, content=text)]),
         outputs=Payload(),
         tokens_in=None,
         tokens_out=None,
@@ -69,3 +69,53 @@ def test_strip_background_removes_shared_text_despite_phase_shift():
     stripped = index.strip_background("ba-" + _SHARED + "UNIQ1-ALPHA-XYZ")
     assert "UNIQ1-ALPHA-XYZ" in stripped
     assert _SHARED[15:35] not in stripped
+
+
+_BROADCAST = "THIS IS A FAN-OUT HANDOFF PAYLOAD SENT IDENTICALLY TO EVERY SIBLING CALL"  # len 70+
+
+
+def test_find_background_does_not_flag_user_role_content_by_default():
+    # Content repeated across >= min_event_count events but living ONLY in a
+    # non-suppressible role ("user") must NOT be classified as background
+    # under the default roles=("system",) -- this is exactly the fan-out
+    # broadcast-handoff signal that must survive Suppression, since it looks
+    # statistically identical to genuine boilerplate (same text, >= 3 events)
+    # but is real per-run content, not template noise.
+    events = [
+        _make_event("e1", "prefix-one " + _BROADCAST, role="user"),
+        _make_event("e2", "prefix-two-longer " + _BROADCAST, role="user"),
+        _make_event("e3", "p3 " + _BROADCAST, role="user"),
+    ]
+    index = find_background(events, shingle_size=20, min_event_count=3)
+    inner_shingle = _BROADCAST[15:35]
+    assert not index.is_background_block(inner_shingle)
+
+
+def test_strip_background_preserves_broadcast_user_role_content():
+    # Direct regression test for the NoOB bug: broadcast handoff content that
+    # is IDENTICAL across N fan-out sibling events (superficially looking
+    # like a background candidate under a naive frequency count) must survive
+    # strip_background because its shingles never entered background_shingles
+    # in the first place (it only ever appeared in "user"-role messages).
+    events = [
+        _make_event("e1", "prefix-one " + _BROADCAST, role="user"),
+        _make_event("e2", "prefix-two-longer " + _BROADCAST, role="user"),
+        _make_event("e3", "p3 " + _BROADCAST, role="user"),
+    ]
+    index = find_background(events, shingle_size=20, min_event_count=3)
+    stripped = index.strip_background("prefix-one " + _BROADCAST)
+    assert _BROADCAST in stripped
+
+
+def test_find_background_respects_explicit_roles_override():
+    # Proves `roles` isn't secretly hardcoded to "system": passing
+    # roles=("user",) explicitly DOES cause user-role-repeated content to be
+    # classified as background.
+    events = [
+        _make_event("e1", "prefix-one " + _BROADCAST, role="user"),
+        _make_event("e2", "prefix-two-longer " + _BROADCAST, role="user"),
+        _make_event("e3", "p3 " + _BROADCAST, role="user"),
+    ]
+    index = find_background(events, shingle_size=20, min_event_count=3, roles=("user",))
+    inner_shingle = _BROADCAST[15:35]
+    assert index.is_background_block(inner_shingle)
