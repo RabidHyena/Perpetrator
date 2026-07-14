@@ -112,3 +112,44 @@ def test_event_outcome_accepts_failure_and_roundtrips():
     )
     restored = Event.model_validate_json(e.model_dump_json())
     assert restored.outcome == "failure"
+
+
+def test_event_control_transfer_defaults_to_none():
+    from datetime import datetime, timezone
+    from perpetrator.models import Event, EventKind, Payload
+
+    e = Event(
+        id="a", trace_id="t1", parent_id=None, agent="qa", kind=EventKind.LLM_CALL,
+        t_start=datetime(2026, 1, 1, tzinfo=timezone.utc), t_end=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
+    )
+    assert e.control_transfer is None
+
+
+def test_event_control_transfer_accepts_dispatch_and_roundtrips():
+    from datetime import datetime, timezone
+    from perpetrator.models import Event, EventKind, Payload
+
+    e = Event(
+        id="a", trace_id="t1", parent_id=None, agent="qa", kind=EventKind.LLM_CALL,
+        t_start=datetime(2026, 1, 1, tzinfo=timezone.utc), t_end=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
+        control_transfer="dispatch",
+    )
+    restored = Event.model_validate_json(e.model_dump_json())
+    assert restored.control_transfer == "dispatch"
+
+
+def test_event_control_transfer_accepts_cycle_back_and_linear():
+    from datetime import datetime, timezone
+    from perpetrator.models import Event, EventKind, Payload
+
+    base = dict(
+        id="a", trace_id="t1", parent_id=None, agent="qa", kind=EventKind.LLM_CALL,
+        t_start=datetime(2026, 1, 1, tzinfo=timezone.utc), t_end=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
+    )
+    e1 = Event(**base, control_transfer="cycle_back")
+    e2 = Event(**base, control_transfer="linear")
+    assert Event.model_validate_json(e1.model_dump_json()).control_transfer == "cycle_back"
+    assert Event.model_validate_json(e2.model_dump_json()).control_transfer == "linear"

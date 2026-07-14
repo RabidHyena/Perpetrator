@@ -60,6 +60,7 @@ class Event(BaseModel):
     cost_usd: float | None
     status: str
     outcome: Literal["success", "failure"] | None = None
+    control_transfer: Literal["cycle_back", "dispatch", "linear"] | None = None
     attrs: dict[str, str] = {}
 
 

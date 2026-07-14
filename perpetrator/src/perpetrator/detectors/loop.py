@@ -161,6 +161,12 @@ class LoopDetector:
         events = [data["event"] for _, data in graph.graph.nodes(data=True)]
         events.sort(key=lambda e: e.t_start)
         visits = _group_node_visits(events)
+        # Fan-out dispatch visits (LangGraph Send()-based parallel siblings for
+        # DIFFERENT targets) are never a genuine repeat of the same call --
+        # exclude them from repeat candidacy before clustering (spec 4.5).
+        # When no control_transfer policy was applied, every event's
+        # control_transfer is None by default, so nothing is filtered here.
+        visits = [v for v in visits if v.representative.control_transfer != "dispatch"]
         clusters = _cluster_node_visits(visits, self.core_similarity_threshold)
 
         hypotheses: list[RootCauseHypothesis] = []

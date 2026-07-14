@@ -17,4 +17,16 @@ def apply_outcome_policy(events: list[Event], policy: OutcomePolicy) -> list[Eve
     return [e.model_copy(update={"outcome": policy(e)}) for e in events]
 
 
-__all__ = ["OutcomePolicy", "apply_outcome_policy"]
+ControlTransferPolicy = Callable[[Event], "str | None"]
+
+
+def apply_control_transfer_policy(events: list[Event], policy: ControlTransferPolicy) -> list[Event]:
+    """Generic, framework-agnostic post-parse enrichment: populates
+    Event.control_transfer from an EXPLICIT, caller-supplied policy. Mirrors
+    apply_outcome_policy exactly -- this function is core; individual
+    policies (perpetrator.adapters.langgraph etc.) are framework-specific
+    examples, never invoked automatically by Ingest or any detector."""
+    return [e.model_copy(update={"control_transfer": policy(e)}) for e in events]
+
+
+__all__ = ["OutcomePolicy", "apply_outcome_policy", "ControlTransferPolicy", "apply_control_transfer_policy"]
