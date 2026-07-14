@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -58,6 +59,7 @@ class Event(BaseModel):
     tokens_unreliable: bool = False
     cost_usd: float | None
     status: str
+    outcome: Literal["success", "failure"] | None = None
     attrs: dict[str, str] = {}
 
 
@@ -88,3 +90,25 @@ class Handoff(BaseModel):
     mode: str  # "structured" | "text"
     confidence: float
     loss_report: LossReport
+
+
+class Evidence(BaseModel):
+    """A cited quote from a trace payload, addressed to a specific event
+    (spec 3.4: "evidence обязателен... с адресами событий")."""
+
+    event_id: str
+    quote: str
+    field: str
+
+
+class RootCauseHypothesis(BaseModel):
+    """A detector's conclusion (spec 3.4). confidence is the MIN over the
+    chain's supporting evidence -- never a product -- so long chains aren't
+    systematically penalized (spec 3.4's explicit rationale)."""
+
+    chain: list[str]
+    failure_type: str
+    confidence: float
+    narrative: str
+    evidence: list[Evidence] = []
+    detector: str

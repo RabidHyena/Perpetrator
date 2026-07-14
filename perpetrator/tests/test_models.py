@@ -71,3 +71,44 @@ def test_handoff_round_trip_json():
     restored = Handoff.model_validate_json(dumped)
     assert restored == h
     assert restored.mode == "structured"
+
+
+def test_root_cause_hypothesis_roundtrips_through_json():
+    from perpetrator.models import Evidence, RootCauseHypothesis
+
+    hyp = RootCauseHypothesis(
+        chain=["e1", "e2", "e3"],
+        failure_type="loop",
+        confidence=0.5,
+        narrative="agent X repeated a call signature 2 times",
+        evidence=[Evidence(event_id="e2", quote="core=...", field="inputs")],
+        detector="loop",
+    )
+    restored = RootCauseHypothesis.model_validate_json(hyp.model_dump_json())
+    assert restored == hyp
+
+
+def test_event_outcome_defaults_to_none():
+    from datetime import datetime, timezone
+    from perpetrator.models import Event, EventKind, Payload
+
+    e = Event(
+        id="a", trace_id="t1", parent_id=None, agent="qa", kind=EventKind.LLM_CALL,
+        t_start=datetime(2026, 1, 1, tzinfo=timezone.utc), t_end=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
+    )
+    assert e.outcome is None
+
+
+def test_event_outcome_accepts_failure_and_roundtrips():
+    from datetime import datetime, timezone
+    from perpetrator.models import Event, EventKind, Payload
+
+    e = Event(
+        id="a", trace_id="t1", parent_id=None, agent="qa", kind=EventKind.LLM_CALL,
+        t_start=datetime(2026, 1, 1, tzinfo=timezone.utc), t_end=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
+        outcome="failure",
+    )
+    restored = Event.model_validate_json(e.model_dump_json())
+    assert restored.outcome == "failure"
