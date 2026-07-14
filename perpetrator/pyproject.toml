@@ -6,6 +6,8 @@ requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.0",
     "orjson>=3.10",
+    "networkx>=3.3",
+    "xxhash>=3.4",
 ]
 
 [project.optional-dependencies]
