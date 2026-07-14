@@ -17,6 +17,39 @@ class CausalGraph:
     graph: nx.DiGraph
     events_by_id: dict[str, Event] = field(default_factory=dict)
 
+    def to_json(self) -> dict:
+        """Versioned JSON schema (spec 3.1, 4.4) -- nodes carry the full
+        Event as its own pydantic JSON shape, edges carry type/confidence
+        (the Handoff object itself is not duplicated here -- callers needing
+        it use events_by_id plus the from/to ids to look up Extraction's
+        original output)."""
+        nodes = [
+            {"id": node_id, "event": self.graph.nodes[node_id]["event"].model_dump(mode="json")}
+            for node_id in self.graph.nodes
+        ]
+        edges = [
+            {
+                "from": u,
+                "to": v,
+                "edge_type": data["edge_type"],
+                "confidence": data["confidence"],
+            }
+            for u, v, data in self.graph.edges(data=True)
+        ]
+        return {"schema_version": GRAPH_SCHEMA_VERSION, "nodes": nodes, "edges": edges}
+
+    def to_graphml(self, path: Path) -> None:
+        """GraphML export (spec 4.4) -- networkx can't serialize arbitrary
+        objects as attributes, so node/edge attrs are reduced to primitives
+        first (a copy, the original graph is untouched)."""
+        export = nx.DiGraph()
+        for node_id, data in self.graph.nodes(data=True):
+            event = data["event"]
+            export.add_node(node_id, agent=event.agent or "", kind=str(event.kind), status=event.status)
+        for u, v, data in self.graph.edges(data=True):
+            export.add_edge(u, v, edge_type=data["edge_type"], confidence=data["confidence"])
+        nx.write_graphml(export, path)
+
 
 def build_graph(events: list[Event], handoffs: list[Handoff]) -> CausalGraph:
     """list[Event] + list[Handoff] -> DiGraph (spec 4.4). Edge priority is
