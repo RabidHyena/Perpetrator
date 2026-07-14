@@ -40,7 +40,14 @@ def build_graph(events: list[Event], handoffs: list[Handoff]) -> CausalGraph:
     # data_flow: from Extraction's handoffs
     for h in handoffs:
         if h.from_event_id in events_by_id and h.to_event_id in events_by_id:
-            g.add_edge(h.from_event_id, h.to_event_id, edge_type="data_flow", confidence=h.confidence, handoff=h)
+            if g.has_edge(h.from_event_id, h.to_event_id):
+                # Higher-priority edge already exists (e.g. structural) -- don't
+                # overwrite its edge_type/confidence, but don't silently drop the
+                # Handoff either: attach it so detectors reading handoff/loss_report
+                # off graph edges don't go blind on this pair.
+                g[h.from_event_id][h.to_event_id]["handoff"] = h
+            else:
+                g.add_edge(h.from_event_id, h.to_event_id, edge_type="data_flow", confidence=h.confidence, handoff=h)
 
     # temporal fallback: per-pair, not per-node in-degree
     by_trace: dict[str, list[Event]] = {}

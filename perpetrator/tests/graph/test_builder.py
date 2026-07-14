@@ -36,6 +36,23 @@ def test_data_flow_edge_from_handoff_takes_priority_over_temporal():
     assert graph.graph["a"]["b"]["handoff"] == handoff
 
 
+def test_handoff_attaches_to_pre_existing_structural_edge_without_overwriting_it():
+    # (a, b) already has a structural edge (from parent_id) before the data_flow
+    # pass runs. The Handoff for that same pair must NOT downgrade edge_type/
+    # confidence away from structural -- but it also must not be silently
+    # dropped, since detectors read handoff/loss_report off graph edges.
+    a = _event("a", "architect", 0)
+    b = _event("b", "file_generator", 5, parent_id="a")
+    handoff = Handoff(
+        from_event_id="a", to_event_id="b", carried_content="x", mode="text",
+        confidence=0.6, loss_report=LossReport(fraction_transferred=1.0),
+    )
+    graph = build_graph([a, b], [handoff])
+    assert graph.graph["a"]["b"]["edge_type"] == "structural"
+    assert graph.graph["a"]["b"]["confidence"] == 1.0
+    assert graph.graph["a"]["b"]["handoff"] == handoff
+
+
 def test_temporal_fallback_when_no_structural_or_data_flow_edge():
     a = _event("a", "ba", 0)
     b = _event("b", "sa", 5)  # no parent_id link, no handoff
