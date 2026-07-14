@@ -1,0 +1,123 @@
+{
+  "pairs": [
+    {
+      "trace_file": "week2-run-1-todo.json",
+      "from_event_agent": "ba",
+      "to_event_agent": "sa",
+      "is_real_handoff": true,
+      "note": "ba's brd_doc is f-string-embedded verbatim into sa's HumanMessage (sa.py:146,149: `HumanMessage(content=f\"Business Requirements Document:\\n\\n{brd_doc}\")`). Direct inspection: ba event's full 1841-char output is present as a single contiguous block in sa's 5084-char input (100% match, difflib SequenceMatcher, min block 30 chars)."
+    },
+    {
+      "trace_file": "week2-run-1-todo.json",
+      "from_event_agent": "sa",
+      "to_event_agent": "architect",
+      "is_real_handoff": true,
+      "note": "sa's tech_spec is f-string-embedded verbatim into architect's prompt (architect.py:349-350: `f\"BRD:\\n\\n{state['brd_doc']}\\n\\n\" f\"Technical Specification:\\n\\n{state['tech_spec']}\"`). Direct inspection: sa's full 3902-char output is present as a single contiguous block in architect's 16286-char input (100% match)."
+    },
+    {
+      "trace_file": "week2-run-1-todo.json",
+      "from_event_agent": "architect",
+      "to_event_agent": "file_generator",
+      "is_real_handoff": true,
+      "note": "architect's file_manifest entries (description/exports/imports) are threaded through Send() (graph.py:46-63) as plain dict values and f-string-interpolated verbatim into file_generator's per-file prompt (developer.py:358-376) and the shared 'Full Project Interface Reference' block (graph_utils.py:107-119). This is the fan-out pattern Week 1's compare_handoff.py already field-verified at 37/37 (100%) across the corpus -- no LLM rephrasing step exists between architect and file_generator."
+    },
+    {
+      "trace_file": "week2-run-1-todo.json",
+      "from_event_agent": "reflect",
+      "to_event_agent": "reflect",
+      "is_real_handoff": true,
+      "note": "reflect_node's own review call (agent=reflect) and its internal _fix_file call (also agent=reflect, since both run inside the same traced_node('reflect_node', ...) span -- schema_v1.py's derive_agent attributes both to 'reflect') are a genuine two-step handoff: the review's parsed issues_found (reflect.py:471-472) is filtered into issues_by_file and passed as the `issues` argument to _fix_file (reflect.py:509-528), which f-string-embeds it as issues_text (reflect.py:348-349). Direct inspection, run-1 events f92002a3(review)->9c121d00(fix): the exact 193-char issue string 'Completed class applied to span instead of task-item div -- CSS expects .task-item.completed but class is added to inner span. Causes missing strike-through and color change for completed tasks.' is present verbatim in the fix call's input (23.5% of review output length, one clean block)."
+    },
+    {
+      "trace_file": "week2-run-1-todo.json",
+      "from_event_agent": "file_generator",
+      "to_event_agent": "file_generator",
+      "is_real_handoff": false,
+      "note": "Sibling file_generator calls (one per file_manifest entry) are dispatched independently via Send() (graph.py:46-63); each call's prompt is built solely from that file's own manifest entry plus architect's interface_contracts (developer.py:358-376, graph_utils.py:107-119) -- never from a sibling's actual generated content. Direct inspection, style.css(7eff300c) output vs index.html(a523e471) prompt: only 2.9% overlap (68 of 2347 chars), and the two matched blocks (\"--font-base: 'Inter', sans-serif;\" / \"font-family: var(--font-base);\") are traced to developer.py:87's _STATIC_WEB_RULES example CSS snippet, a static system-prompt template shared verbatim by every static-web file_generator call -- not content flowing from one sibling's completion into another's prompt."
+    },
+    {
+      "trace_file": "week2-run-1-todo.json",
+      "from_event_agent": "ba",
+      "to_event_agent": "reflect",
+      "is_real_handoff": false,
+      "note": "reflect_node's review-prompt assembly (reflect.py lines ~447-465) is built only from target_stack, file_manifest, iteration_context, lint_section, and the generated code_block -- state['brd_doc'] is never referenced anywhere in reflect.py. Direct inspection, ba(06554777) output vs reflect-review(f92002a3) input: only 3.7% overlap (69 of 1841 chars, two short blocks e.g. 'stored locally in the browser'), consistent with the generated code files (which DO receive brd_doc per developer.py:364) echoing BRD phrasing in comments/text content that reflect subsequently reviews -- an indirect two-hop path (ba->file_generator->reflect), not a direct ba->reflect edge."
+    },
+    {
+      "trace_file": "week2-fix-4-wordcount-inject.json",
+      "from_event_agent": "qa",
+      "to_event_agent": "code_fixer",
+      "is_real_handoff": true,
+      "note": "code_fixer_node's prompt directly f-string-embeds state['qa_report'] and state['last_docker_output'] (fixer.py:195-196: `f\"QA Report:\\n{state.get('qa_report', ...)}\\n\\n\" f\"Docker test output:\\n{state.get('last_docker_output', ...)}\"`), both of which are set by qa_node's return value (tester.py:355-361). Direct inspection: qa's interpret-call output (fdbd0888, 1852 chars) shares 541 chars (29.2%) with code_fixer's input, including the clean 154-char verbatim quote 'Docker start error: 404 Client Error for http+docker://localnpipe/v1.55/containers/create: Not Found (\"No such image: project-noob/sandbox-python:latest\")' -- QA's INTERPRET_SYSTEM_PROMPT (tester.py:66-82) explicitly instructs 'copy verbatim', and it did."
+    },
+    {
+      "trace_file": "week2-fix-4-wordcount-inject.json",
+      "from_event_agent": "reflect",
+      "to_event_agent": "file_generator",
+      "is_real_handoff": true,
+      "note": "route_after_fixer (graph.py:106-113,147-150) parses reflect_report's issues_found and filters it per-path into 'reflect_issues', which developer.py:330-338 f-string-embeds into the fix-mode prompt under '=== Code Review issues in this file ==='. Direct inspection, reflect's pre-fix review (f23f70e6) output vs the corresponding fix-mode file_generator call (d44ff181) input: exact 102-char verbatim match \"Unused import 'from stopwords import STOPWORDS' -- symbol is imported but never utilized in the module.\" -- a distinct handoff type from architect->file_generator (this is reflect's structured issues list, not architect's file_manifest, and only occurs in fix-mode)."
+    },
+    {
+      "trace_file": "week2-fix-4-wordcount-inject.json",
+      "from_event_agent": "reflect",
+      "to_event_agent": "reflect",
+      "is_real_handoff": true,
+      "note": "Same internal review->fix pattern verified in run-1 (reflect.py:471-472 issues_found -> reflect.py:348-349 issues_text), independently re-confirmed here in fix-mode context. Direct inspection, review(f23f70e6)->fix(d16df071): exact 188-char verbatim match 'process_text uses a local stopwords set when exclude_stopwords is True instead of importing STOPWORDS from stopwords.py -- leads to unused export and potential inconsistencies in filtering.' (25.6% of review output)."
+    },
+    {
+      "trace_file": "week2-fix-4-wordcount-inject.json",
+      "from_event_agent": "code_fixer",
+      "to_event_agent": "file_generator",
+      "is_real_handoff": false,
+      "note": "In this trace specifically, code_fixer's own LLM completion was the literal 2-char string '[]' on all 3 attempts (verified by direct inspection of events cedec8a6/dadf82f5/af2a88e0's outputs) -- the parser found no valid fix_plan items. The 'issue'/'fix_hint' text that DOES appear in file_generator's fix-mode prompt (e.g. 'QA failed -- review and fix. Error context: Docker start error...') is constructed by fixer.py's fallback branch (lines 236-269) directly from state['last_docker_output']/state['qa_report'] (QA's output), NOT from code_fixer's own LLM output, then threaded through by graph.py:126-155's route_after_fixer. Direct inspection confirmed 0% overlap (0 of 2 chars) between code_fixer's raw completion and any file_generator fix-mode input. This is the 'plausible fallback path where the labelled source event's own content never actually transfers' case -- a genuine negative despite the surface-level code_fixer->file_generator causal story being correct in the *general* (non-fallback) case."
+    },
+    {
+      "trace_file": "week2-fix-4-wordcount-inject.json",
+      "from_event_agent": "sa",
+      "to_event_agent": "code_fixer",
+      "is_real_handoff": false,
+      "note": "code_fixer_node's prompt (fixer.py:191-201) is built only from target_stack, qa_report, last_docker_output, reflect_summary, and code_snapshot -- state['tech_spec'] is never referenced anywhere in fixer.py. Direct inspection, sa(c2c7849e) output vs code_fixer(cedec8a6) input: only 2.0% overlap (38 of 1854 chars, one short coincidental phrase), far below any plausible transfer threshold."
+    },
+    {
+      "trace_file": "week2-fix-4-wordcount-inject.json",
+      "from_event_agent": "architect",
+      "to_event_agent": "code_fixer",
+      "is_real_handoff": false,
+      "note": "code_fixer's code_snapshot is built from state['code_files'] (fixer.py:165-173), i.e. the GENERATED code, never from state['file_manifest'] or architect's raw JSON output directly. Direct inspection, architect(af5dcf8a) output vs code_fixer(cedec8a6) input: 9.3% overlap (305 of 3278 chars), but every matched block (e.g. 'process_text(text: str, exclude_stopwords: bool) -> dict[str, int]') is an exports/imports contract value that file_generator faithfully implemented in the actual code (a real, separate architect->file_generator edge) -- an indirect two-hop path (architect->file_generator->code_fixer via code_files), not architect's output reaching code_fixer directly."
+    },
+    {
+      "trace_file": "week2-run-9-recipe.json",
+      "from_event_agent": "ba",
+      "to_event_agent": "sa",
+      "is_real_handoff": true,
+      "note": "Same mechanism as run-1 (sa.py:146,149). Direct inspection, ba(8a7aa194) output vs sa(f0fa81b4) input: 100% match (2750 of 2750 chars, one contiguous block) -- the full BRD text is present verbatim in sa's prompt."
+    },
+    {
+      "trace_file": "week2-run-9-recipe.json",
+      "from_event_agent": "sa",
+      "to_event_agent": "architect",
+      "is_real_handoff": true,
+      "note": "Same mechanism as run-1 (architect.py:349-350). Direct inspection, sa(f0fa81b4) output vs architect(d8c288e6) input: 100% match (3753 of 3753 chars, one contiguous block)."
+    },
+    {
+      "trace_file": "week2-run-9-recipe.json",
+      "from_event_agent": "architect",
+      "to_event_agent": "file_generator",
+      "is_real_handoff": true,
+      "note": "Same structured field-passthrough mechanism as run-1 (graph.py:46-63, developer.py:358-376). Direct inspection, architect(d8c288e6) output vs file_generator/recipe.js(432756e5) input: 21.2% overlap (741 of 3499 chars) across five clean field-value blocks (DOM element ids, exports/imports lists, conversionFactors object) -- exact quotes of architect's own file_manifest/interface_contracts entries, e.g. 'conversionFactors: { g: { oz: 0.035274 }, oz: { g: 28.3495 }, ... }'."
+    },
+    {
+      "trace_file": "week2-run-9-recipe.json",
+      "from_event_agent": "file_generator",
+      "to_event_agent": "file_generator",
+      "is_real_handoff": false,
+      "note": "Same independent-dispatch mechanism as run-1 (graph.py:46-63). Direct inspection #1, style.css(478d27e7) output vs index.html(3ab469db) prompt: 2.8% overlap (68 of 2402 chars), again traced to the shared _STATIC_WEB_RULES system-prompt template (developer.py:87), not sibling content transfer. Direct inspection #2, recipe.js(432756e5) output vs a second sibling's prompt(26c4ec16) input: 0% overlap (0 of 698 chars) -- clean confirmation with a non-CSS pair."
+    },
+    {
+      "trace_file": "week2-run-9-recipe.json",
+      "from_event_agent": "ba",
+      "to_event_agent": "reflect",
+      "is_real_handoff": false,
+      "note": "Same as run-1's ba->reflect finding: reflect.py's review-prompt assembly never references state['brd_doc']. Direct inspection, ba(8a7aa194) output vs reflect-review(9d09a221) input: only 2.0% overlap (54 of 2750 chars, one short phrase 'quantity, unit, name), and instructions'), consistent with indirect mediation via generated code that echoes BRD wording, not a direct edge."
+    }
+  ]
+}
