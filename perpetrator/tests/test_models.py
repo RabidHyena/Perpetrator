@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from perpetrator.models import Event, EventKind, Payload, PayloadMessage
+from perpetrator.models import Event, EventKind, Handoff, LossReport, Payload, PayloadMessage
 
 
 def test_payload_flat_text_joins_message_contents_in_order():
@@ -49,3 +49,25 @@ def test_event_round_trip_json():
 def test_event_kind_has_no_handoff_member():
     # spec 3.1: handoff is a Week 3 inference, not a raw EventKind — must not exist here.
     assert not hasattr(EventKind, "HANDOFF")
+
+
+def test_loss_report_defaults():
+    lr = LossReport(fraction_transferred=0.8)
+    assert lr.lost_fields == []
+    assert lr.lost_sections == []
+    assert lr.truncated_at_capture_involved is False
+
+
+def test_handoff_round_trip_json():
+    h = Handoff(
+        from_event_id="span-a",
+        to_event_id="span-b",
+        carried_content="exports: FooBar",
+        mode="structured",
+        confidence=0.9,
+        loss_report=LossReport(fraction_transferred=0.75, lost_fields=["imports"]),
+    )
+    dumped = h.model_dump_json()
+    restored = Handoff.model_validate_json(dumped)
+    assert restored == h
+    assert restored.mode == "structured"

@@ -59,3 +59,32 @@ class Event(BaseModel):
     cost_usd: float | None
     status: str
     attrs: dict[str, str] = {}
+
+
+class LossReport(BaseModel):
+    """Completeness estimate for one found Handoff (spec 4.2 point 4).
+
+    truncated_at_capture_involved mirrors Event.tokens_unreliable's pattern:
+    never dropped, but downstream consumers (D2 in Week 4) must check it and
+    exclude such handoffs from corruption verdicts -- spec 4.2 point 4:
+    payloads flagged truncated_at_capture must not participate in the loss
+    estimate, since capture-time truncation and handoff-caused loss are
+    otherwise indistinguishable.
+    """
+
+    fraction_transferred: float
+    lost_fields: list[str] = []
+    lost_sections: list[str] = []
+    truncated_at_capture_involved: bool = False
+
+
+class Handoff(BaseModel):
+    """A found data_flow edge: Extraction's conclusion that a fragment of
+    from_event's output is present in to_event's input (spec 3.2)."""
+
+    from_event_id: str
+    to_event_id: str
+    carried_content: str
+    mode: str  # "structured" | "text"
+    confidence: float
+    loss_report: LossReport
