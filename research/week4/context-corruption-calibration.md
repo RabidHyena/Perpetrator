@@ -171,3 +171,90 @@ the verdict's own JSON body, so it is unaffected by
 an explicit, narrow, NoOB-specific string match, which is exactly why it
 lives in `perpetrator.adapters.noob` and is applied only when a caller opts
 in -- never inside `perpetrator.ingest` or any detector.
+
+## Final resolution: D2 redefined as a deterministic candidate generator
+
+This section does not supersede anything above -- it records what was
+learned by taking the "32 raw, 2 genuine, tracked as Task 11 debt" state
+documented above and asking directly: can any deterministic signal already
+available to D2 rank or filter the genuine hit above the noise? Five
+separate discriminators were each measured against
+`week2-fix-4-wordcount-inject.json` (the killer-demo trace) and each was
+falsified in turn.
+
+**1. Distance (hop-count from handoff to failure).** The genuine hit's
+causal distance ranges over `(2,2,2,2,2,2,3,4)` hops across its recurring
+instances; the noise's distances range over `(1..6)`. The ranges fully
+overlap -- no threshold or percentile on hop-count separates genuine from
+noise.
+
+**2. Path type (fraction of the corruption->failure path composed of
+temporal edges).** 17 of the 24 noisy pairs route entirely through
+`data_flow` edges (an honest broadcast-fanout pattern, not a coincidence
+specific to this trace) -- the same edge composition the genuine hit's
+path exhibits. A filter that discards temporal-only paths (already applied
+inside `detect()` via `path_confidence`, spec 3.3) does not touch this:
+among paths that already pass that filter, "how much of the surviving path
+is temporal" removes more genuine instances than noise.
+
+**3. Merge (Jaccard-based hypothesis merge, spec 4.6) + ranking by
+confidence.** Running the real `merge_hypotheses` (Task 11/4.6) over D2's
+32 raw hypotheses and then ranking merged groups by confidence does not
+put the killer-demo's genuine corruption in the top 3 -- part of the
+genuine signal merges with noise during Jaccard dedup, diluting its
+attribution back to the `sa` source event.
+
+**4. Ranking by `fraction_transferred` (severity of loss).** 6 of the 24
+noisy pairs show a LARGER fraction lost than the real injection's `0.283`
+-- ranking candidates by "how much was lost" surfaces false positives
+above the genuine hit, not below it.
+
+**5. Baseline-relative anomaly detection (median + MAD per agent-pair
+type, leave-one-out against the rest of the corpus).** This looked like a
+clean discriminator on a spot-check of 3 pair types, but a full run across
+all 32 agent-pair types and 14 traces exposed degenerate distributions
+(median = 1.0, MAD ~= 0.01 for most pair types) that cause the method to
+flag up to 16 false "anomalies" per trace -- including **3 false positives
+within `sa->architect`'s own healthy-trace instances**, the exact pair
+type the genuine corruption belongs to. This is a property of the data
+(small per-type sample size, skewed distribution shape at Corpus v1's
+scale), not of a poorly chosen `k` -- no threshold adjustment rescues it.
+
+**Conclusion, not capitulation.** D1 (`LoopDetector`) is fully
+deterministic: a repeated signature either has a real causal transition
+behind it or it doesn't -- there is no semantic judgment call in between.
+D2 is inherently different in nature, not merely harder: determining what
+content was actually *addressed* to a given recipient, and whether losing
+it *mattered* to the downstream failure, requires either (a) application
+semantics -- knowledge of what the specific downstream step actually
+needed -- or (b) a reliable historical baseline to compare against, which
+does not exist yet at Corpus v1's scale (signal 5 above is exactly this
+path, and it failed for lack of N, not for lack of a good statistic).
+These are two genuinely different problem natures -- D1's is deterministic,
+D2's is inherently relative/semantic -- not a gap in this week's
+engineering that a sixth signal would close.
+
+**What D2 now deterministically guarantees:** the candidate set is
+narrowed to lossy handoffs that causally reach a downstream failure --
+not "the whole trace" -- and when no downstream failure exists, the
+candidate set is empty (the negative control's guarantee, unaffected by
+any of the above). **What D2 explicitly does NOT guarantee:** that the
+top-ranked candidate, or the lowest-confidence candidate, or any single
+candidate picked by a deterministic rule, is the actual cause. Task 10's
+test now asserts candidacy (the genuine corruption is present in the
+returned set) rather than a confidence-band verdict, because the five
+signals above show the latter cannot be honestly claimed with the current
+architecture.
+
+**Future resolution paths, not attempted here:**
+- The intended resolution is the `--deep` LLM-judge feature (spec 3.3):
+  semantic judgment over the candidate set is exactly the kind of task a
+  judge model is suited for, and exactly the kind this deterministic layer
+  should not attempt.
+- A second, independent path is real historical-baseline infrastructure
+  (spec 4.8/6, v0.4, ClickHouse-backed): signal 5 above failed specifically
+  because Corpus v1's per-agent-pair sample sizes are too small to produce
+  a non-degenerate baseline distribution. If Corpus v2's larger sample
+  stabilizes those distributions, baseline-relative anomaly detection may
+  become viable where it currently is not -- this is a possible future
+  path, not a promise, since it depends on data that does not exist yet.

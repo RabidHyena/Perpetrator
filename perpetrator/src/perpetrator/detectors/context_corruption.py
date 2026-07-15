@@ -31,9 +31,28 @@ def _find_downstream_failure(graph: CausalGraph, from_event_id: str) -> Event | 
 
 
 class ContextCorruptionDetector:
-    """D2 (spec 4.5): a handoff that lost more than loss_threshold of its
-    source content (or lost specific structured fields), where a downstream
-    event subsequently failed. Runs its OWN internal extract_handoffs pass
+    """D2 (spec 4.5): a deterministic CANDIDATE GENERATOR, not a root-cause
+    verdict. It narrows the full trace down to the small set of lossy
+    handoffs (more than loss_threshold of source content lost, or specific
+    structured fields lost) that causally reach a downstream failure -- it
+    does NOT rank or select "the" cause among the candidates it returns.
+    Precise causal attribution among candidates requires semantic judgment
+    (what was actually addressed to the recipient, and whether its loss
+    mattered to the failure), which is out of scope for this deterministic
+    layer and left to a future --deep LLM-judge feature (spec 3.3).
+
+    This redefinition is a measured conclusion, not a design preference:
+    five separate discriminators (hop-distance, temporal-edge path
+    composition, Jaccard-merge + confidence ranking, fraction_transferred
+    ranking, and a leave-one-out baseline-anomaly sweep across all 32
+    agent-pair types in Corpus v1) were each tried and each failed to
+    cleanly separate the one genuine injected corruption from the ~24-30
+    other real, non-corrupting lossy handoffs D2 also legitimately finds on
+    the killer-demo trace. See research/week4/context-corruption-calibration.md
+    for the full investigation and PERPETRATOR_SPEC.md 4.5 for the exact
+    numbers.
+
+    Runs its OWN internal extract_handoffs pass
     at weak_match_threshold, separate from whatever data_flow edges already
     exist in the graph -- Extraction's shipped default (0.5, spec/Week 3
     measured baseline) silently drops handoffs this lossy entirely (measured
