@@ -153,3 +153,29 @@ def test_event_control_transfer_accepts_cycle_back_and_linear():
     e2 = Event(**base, control_transfer="linear")
     assert Event.model_validate_json(e1.model_dump_json()).control_transfer == "cycle_back"
     assert Event.model_validate_json(e2.model_dump_json()).control_transfer == "linear"
+
+
+def test_event_dispatch_index_defaults_to_none():
+    from datetime import datetime, timezone
+    from perpetrator.models import Event, EventKind, Payload
+
+    e = Event(
+        id="a", trace_id="t1", parent_id=None, agent="qa", kind=EventKind.LLM_CALL,
+        t_start=datetime(2026, 1, 1, tzinfo=timezone.utc), t_end=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
+    )
+    assert e.dispatch_index is None
+
+
+def test_event_dispatch_index_accepts_int_and_roundtrips():
+    from datetime import datetime, timezone
+    from perpetrator.models import Event, EventKind, Payload
+
+    e = Event(
+        id="a", trace_id="t1", parent_id=None, agent="file_generator", kind=EventKind.LLM_CALL,
+        t_start=datetime(2026, 1, 1, tzinfo=timezone.utc), t_end=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
+        dispatch_index=2,
+    )
+    restored = Event.model_validate_json(e.model_dump_json())
+    assert restored.dispatch_index == 2

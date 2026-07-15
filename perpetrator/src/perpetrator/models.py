@@ -61,6 +61,7 @@ class Event(BaseModel):
     status: str
     outcome: Literal["success", "failure"] | None = None
     control_transfer: Literal["cycle_back", "dispatch", "linear"] | None = None
+    dispatch_index: int | None = None
     attrs: dict[str, str] = {}
 
 

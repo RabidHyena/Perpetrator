@@ -37,12 +37,26 @@ def _significant_values(field_values: list[str]) -> list[str]:
     return [v for v in field_values if counts[v] == 1]
 
 
-def match_structured(a: Event, b: Event, background: BackgroundIndex) -> Handoff | None:
+def _is_list_of_records(value: object) -> bool:
+    return isinstance(value, list) and len(value) > 0 and all(isinstance(item, dict) for item in value)
+
+
+def match_structured(a: Event, b: Event, background: BackgroundIndex, recipient_index: int | None = None) -> Handoff | None:
     """If A's output contains a JSON message, check whether its decoded,
     significant (non-repeated-within-this-output) field values are present
     as exact substrings in B's input (after background subtraction). Returns
     a Handoff (mode='structured') if at least one significant field matched,
-    else None (spec 4.2 point 3, Week 1's 37/37-field finding)."""
+    else None (spec 4.2 point 3, Week 1's 37/37-field finding).
+
+    recipient_index (spec 4.2, v0.3 refinement): when B is a Send()-dispatched
+    recipient (its Event.dispatch_index, populated via
+    perpetrator.adapters.langgraph.langgraph_dispatch_index_policy), A's
+    output may be a broadcast whose single list-of-records field addresses
+    each recipient by exactly ONE entry. Scoping the loss denominator to that
+    one entry (plus all shared/broadcast fields) avoids counting OTHER
+    siblings' records as "lost" for this recipient -- a category error, not
+    real loss. Defaults to None, which reproduces the pre-refinement whole-
+    output behavior byte-for-byte."""
     json_message = next((m for m in a.outputs.messages if m.is_json), None)
     if json_message is None:
         return None
@@ -50,6 +64,23 @@ def match_structured(a: Event, b: Event, background: BackgroundIndex) -> Handoff
         decoded = json.loads(json_message.content)
     except json.JSONDecodeError:
         return None
+
+    if recipient_index is not None and isinstance(decoded, dict):
+        list_fields = {k: v for k, v in decoded.items() if _is_list_of_records(v)}
+        if len(list_fields) == 1:
+            (list_key, records), = list_fields.items()
+            if 0 <= recipient_index < len(records):
+                # Recipient-scoped view (spec 4.2): a dispatch recipient is
+                # only addressed by ONE record in the broadcast source's
+                # list field, plus whatever ELSE the source sends (shared
+                # context every dispatch sibling legitimately receives in
+                # full). Comparing against the WHOLE list double-counts
+                # every OTHER sibling's own content as "lost" for this
+                # recipient -- a category error, not real information loss
+                # (measured directly: architect->file_generator fan-out,
+                # Week 4 Task 9 validation).
+                decoded = {k: v for k, v in decoded.items() if k != list_key}
+                decoded[list_key] = [records[recipient_index]]
 
     field_values = _flatten_json_values(decoded)
     significant = _significant_values(field_values)

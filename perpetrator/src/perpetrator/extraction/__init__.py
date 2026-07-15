@@ -25,7 +25,7 @@ def extract_handoffs(
 
     handoffs: list[Handoff] = []
     for a, b in pairs:
-        handoff = match_structured(a, b, background)
+        handoff = match_structured(a, b, background, recipient_index=b.dispatch_index)
         if handoff is None:
             handoff = match_text(a, b, background, min_block_size=text_min_block_size, similarity_threshold=text_similarity_threshold)
         if handoff is not None:
