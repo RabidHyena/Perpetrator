@@ -183,16 +183,22 @@ sibling of `noob_outcome_policy`, populating a new generic field
 `Event.control_transfer: Literal["cycle_back", "dispatch", "linear"] |
 None` (spec 3.1) via the mirrored generic mechanism
 `apply_control_transfer_policy`. `LoopDetector.detect()` excludes any
-node-visit with `control_transfer == "dispatch"` from repeat candidacy
-before clustering (spec 4.5). Honest measurement boundary, not smoothed
-over: LangGraph's Pregel engine renders both a plain unconditional
-`add_edge()` transition and a conditional `add_conditional_edges()`
-decision identically as `branch:to:X` -- there is no way to tell
-"first-ever linear call" apart from "genuine cycle-back retry" from this
-attribute alone, so the policy only ever confidently claims `"dispatch"`
-and returns `None` (no opinion) for every `branch:to:` case, never
-guessing between `"cycle_back"` and `"linear"`. D1 only needs to exclude
-dispatch, so this partial claim is sufficient.
+node-visit whose `control_transfer` is `"dispatch"` OR `"linear"` from
+repeat candidacy before clustering (spec 4.5's positive allowlist: only
+`"cycle_back"` or unset/`None` are repeat-eligible -- an ordinary
+non-branching transition is, by construction, never a retry either).
+Honest measurement boundary, not smoothed over: LangGraph's Pregel engine
+renders both a plain unconditional `add_edge()` transition and a
+conditional `add_conditional_edges()` decision identically as
+`branch:to:X` -- there is no way to tell "first-ever linear call" apart
+from "genuine cycle-back retry" from this attribute alone, so
+`langgraph_control_transfer_policy` only ever confidently claims
+`"dispatch"` and returns `None` (no opinion) for every `branch:to:` case,
+never guessing between `"cycle_back"` and `"linear"`. No shipped policy
+today ever emits `"linear"` -- the exclusion exists in `LoopDetector` for
+the type's full contract, so a future policy that CAN tell "linear" apart
+from "cycle_back" (unlike this LangGraph-Pregel-based one) is handled
+correctly without a second fix.
 
 **Re-measured after the fix, all 14 traces:** every `file_generator`-only
 fan-out false positive (9 traces, including all 4 named in the table
@@ -213,5 +219,6 @@ break.
 
 When no `control_transfer` policy is applied (the default -- every
 `Event.control_transfer` is `None`), `LoopDetector`'s filter is a no-op
-(`None != "dispatch"` is always true) and behavior is identical to before
-this fix -- backward compatible for any caller that hasn't opted in.
+(`None not in ("dispatch", "linear")` is always true) and behavior is
+identical to before this fix -- backward compatible for any caller that
+hasn't opted in.
