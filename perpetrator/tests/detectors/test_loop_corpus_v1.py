@@ -59,6 +59,10 @@ LEGITIMATE_FORCED_COMPLETION_TRACE = "week2-fix-4-wordcount-inject.json"
 
 def _detect(trace_file: str):
     result = parse_trace_file(CORPUS / trace_file)
+    # D1 consumes only control_transfer -- outcome/dispatch_index are
+    # intentionally omitted here since LoopDetector never reads either
+    # field; see test_context_corruption_corpus_v1.py's _detect() for the
+    # full three-policy pattern D2 needs.
     events = apply_control_transfer_policy(result.events, langgraph_control_transfer_policy)
     handoffs = extract_handoffs(events)
     graph = build_graph(events, handoffs)

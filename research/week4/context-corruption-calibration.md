@@ -96,6 +96,57 @@ to address, the same way `loop-threshold-calibration.md`'s "Task 8
 validation finding" and the plan's own "Point 5" track open gaps rather
 than smoothing them into a passing-but-dishonest assertion.
 
+## `shortest_path`'s confidence-blindness, found on final whole-branch review -- tracked as Week 5 debt, not fixed here
+
+`detect()` locates the corruption-to-failure chain with
+`nx.shortest_path(graph.graph, h.to_event_id, failure.id)`, then runs
+`path_confidence()` over that ONE path (Task 4's function, spec 3.3).
+`shortest_path` picks the path with the fewest hops -- it has no idea
+`path_confidence` even exists, let alone which edges compose it. When the
+causal graph offers more than one route from the corrupted handoff's
+target to the downstream failure, whichever route happens to be shortest
+is the one D2 evaluates, even if a longer, more substantiable route also
+exists.
+
+Two concrete failure modes follow from this:
+
+- **False negative via an all-temporal shortest path.** If the fewest-hops
+  route between `h.to_event_id` and `failure.id` happens to consist
+  entirely of temporal edges while a longer structural/`data_flow` path
+  also connects the two, `path_confidence` returns `None` for the
+  (shortest) path actually tested, and `detect()` discards the hypothesis
+  outright (the `continue` at the `chain_confidence is None` check) --
+  even though a real, confident causal path exists one or two hops longer.
+  A genuine hit silently disappears.
+- **Understated confidence via a weak-but-shortest mixed path.** If the
+  shortest path is mixed (some structural/data_flow edges, some temporal)
+  but its own weakest edge is worse than an alternative, longer path's
+  weakest edge, `confidence = min(MAX_CORRUPTION_CONFIDENCE, h.confidence,
+  chain_confidence)` bottlenecks on the shortest path's own minimum --
+  understating the hypothesis's true confidence relative to what a
+  stronger alternative route would have supported.
+
+**This is latent today, not live.** All current corpus tests pass
+(`test_context_corruption_corpus_v1.py`'s negative control and killer-demo
+assertions both hold), and on `week2-fix-4-wordcount-inject.json` --  the
+killer-demo trace -- the shortest path from `sa`'s corrupted handoff target
+to the real QA failure happens to coincide with the substantiable one, so
+`chain[0]`'s hit still fires at confidence 0.2 as measured above. Nothing
+observed in Corpus v1 currently exercises a graph shape where the shortest
+and the most-confident path diverge.
+
+**Recommended direction, deferred to Week 5:** select the path that
+maximizes `path_confidence` among the candidate paths from
+`h.to_event_id` to `failure.id`, rather than the arbitrary shortest one --
+or, at minimum, prefer any non-temporal path over a temporal-only one when
+both exist, before falling back to shortest-path as a tiebreak. This is
+explicitly Week 5 debt, bundled with the existing 32-raw-hypotheses /
+2-genuine noise-reduction work above (both are D2 precision cleanup,
+not correctness bugs) -- not something to fix silently now. Per the final
+whole-branch reviewer's own recommendation, `context_corruption.py`'s
+`detect()` is left as-is pending Corpus v2 data that can actually exercise
+and validate a path-selection change.
+
 ## Consequence for the two calibration traces, stated plainly
 
 - `week2-fix-3-todo-inject.json` (negative control): `ContextCorruptionDetector`

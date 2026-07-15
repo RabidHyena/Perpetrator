@@ -39,3 +39,20 @@ def test_ranked_by_confidence_descending():
     b = _hyp(["e9"], "context_corruption", 0.9, "context_corruption")
     merged = merge_hypotheses([a, b])
     assert [h.confidence for h in merged] == [0.9, 0.3]
+
+
+def test_merged_evidence_dedupes_identical_entries():
+    # Both detectors independently cite the exact same event/quote/field --
+    # the merged hypothesis should carry it once, not twice.
+    shared = Evidence(event_id="e2", quote="same content", field="outputs")
+    a = RootCauseHypothesis(
+        chain=["e1", "e2", "e3"], failure_type="loop", confidence=0.4,
+        narrative="loop via loop", evidence=[shared], detector="loop",
+    )
+    b = RootCauseHypothesis(
+        chain=["e2", "e3", "e4"], failure_type="context_corruption", confidence=0.8,
+        narrative="context_corruption via context_corruption", evidence=[shared], detector="context_corruption",
+    )
+    merged = merge_hypotheses([a, b], jaccard_threshold=0.3)
+    assert len(merged) == 1
+    assert merged[0].evidence == [shared]

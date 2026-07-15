@@ -24,7 +24,12 @@ def _merge_group(group: list[RootCauseHypothesis]) -> RootCauseHypothesis:
                 all_chain_events.append(event_id)
     failure_types = "+".join(dict.fromkeys(h.failure_type for h in group))  # stable order, dedup
     best = max(group, key=lambda h: h.confidence)
-    evidence = [e for h in group for e in h.evidence]
+    # Evidence (pydantic BaseModel, not frozen/hashable) is deduped on its
+    # (event_id, quote, field) content -- same dict.fromkeys "preserve first
+    # occurrence, stable order" idiom used for failure_types/detectors above,
+    # keyed manually since Evidence itself can't be a dict key.
+    evidence_by_key = {(e.event_id, e.quote, e.field): e for h in group for e in h.evidence}
+    evidence = list(evidence_by_key.values())
     detectors = "+".join(dict.fromkeys(h.detector for h in group))
     narrative = " | ".join(h.narrative for h in group)
     return RootCauseHypothesis(
