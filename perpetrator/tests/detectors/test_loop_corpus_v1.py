@@ -19,18 +19,34 @@ CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "co
 #                                 repeat alone is enough to cross repeat_threshold=2
 REPEAT_TRACES = ["week2-run-3-wordcount.json", "week2-run-8-expense.json", "week2-run-7-kanban.json"]
 
-# The other 4 code_fixer_loop_truncated-labeled traces show only a single
-# qa visit and a single code_fixer visit -- no repeated signature to find in
-# the repeat-relevant agents. Without the langgraph control_transfer policy,
-# these traces ALSO used to false-positive on file_generator's parallel
-# fan-out (measured during Task 8: 0/14 corpus traces were exempt -- see
+# All 9 traces below were, pre-fix, file_generator fan-out false positives
+# (measured during Task 8: 0/14 corpus traces were exempt -- see
 # loop-threshold-calibration.md's "Task 8 validation finding" section for
 # the full investigation). Applying langgraph_control_transfer_policy excludes
 # dispatch-triggered (fan-out) visits from repeat candidacy entirely (spec
-# 3.1, 4.5), so LoopDetector correctly reports nothing on these traces.
-SINGLE_ENTRY_LOOP_LABELED_TRACES = [
+# 3.1, 4.5), so LoopDetector correctly reports nothing on any of them --
+# not because they share one label, but because none has a genuine repeated
+# call signature outside file_generator's fan-out. Their manifest.json
+# labels (research/week2/corpus/manifest.json) actually differ:
+#   - code_fixer_loop_truncated: week2-run-2-bookmarks.json,
+#     week2-run-5-mdsite.json, week2-run-6-urlshort.json,
+#     week2-run-10-jobqueue.json -- single qa visit and single code_fixer
+#     visit each, no repeated signature to find in the repeat-relevant agents.
+#   - startup_timeout_truncated (RECLASSIFIED from code_fixer_loop_truncated):
+#     week2-fix-1-bookmarks.json, week2-fix-2-wordcount.json -- timeout hit
+#     during the initial single-pass phase, before/barely into code_fixer.
+#   - injected_defect_absorbed_stub_qa (negative control):
+#     week2-fix-3-todo-inject.json -- injected defect had zero causal effect
+#     (stub-QA auto-pass path never inspects the corrupted content).
+#   - stub_qa_pass: week2-run-1-todo.json, week2-run-9-recipe.json --
+#     stack_cat=static-web routed to QA's HTML-reference auto-pass fast path,
+#     no real QA/code_fixer cycling ever entered.
+NO_GENUINE_REPEAT_TRACES = [
     "week2-run-2-bookmarks.json", "week2-run-5-mdsite.json",
     "week2-run-6-urlshort.json", "week2-run-10-jobqueue.json",
+    "week2-fix-1-bookmarks.json", "week2-fix-2-wordcount.json",
+    "week2-fix-3-todo-inject.json", "week2-run-1-todo.json",
+    "week2-run-9-recipe.json",
 ]
 
 # The corpus's one legitimate, successfully-completed multi-round trace
@@ -55,12 +71,13 @@ def test_fires_on_traces_with_a_genuine_two_round_repeat():
         assert hyps, f"expected a loop hypothesis on {trace_file}"
 
 
-def test_does_not_fire_on_single_entry_loop_labeled_traces():
-    for trace_file in SINGLE_ENTRY_LOOP_LABELED_TRACES:
+def test_does_not_fire_on_traces_with_no_genuine_repeat():
+    for trace_file in NO_GENUINE_REPEAT_TRACES:
         hyps = _detect(trace_file)
         assert hyps == [], (
-            f"{trace_file} only shows a single node-visit per agent (verified during design) -- "
-            "a hit here would mean the node-visit grouping or clustering regressed"
+            f"{trace_file} has no genuine repeated call signature outside file_generator's "
+            "fan-out (verified during design) -- a hit here would mean the node-visit "
+            "grouping, clustering, or dispatch filter regressed"
         )
 
 

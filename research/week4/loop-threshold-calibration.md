@@ -197,7 +197,11 @@ dispatch, so this partial claim is sufficient.
 **Re-measured after the fix, all 14 traces:** every `file_generator`-only
 fan-out false positive (9 traces, including all 4 named in the table
 above plus `week2-fix-1/2/3-*.json` and `week2-run-1/9-*.json`) now
-returns `[]`. All 4 previously-established genuine hits
+returns `[]`. All 9 are directly asserted by
+`tests/detectors/test_loop_corpus_v1.py`'s
+`test_does_not_fire_on_traces_with_no_genuine_repeat` (`== []` against
+`LoopDetector().detect(...)` for each), not merely corpus-tagged as
+plausible via the separate dispatch-tagging check. All 4 previously-established genuine hits
 (`week2-run-3-wordcount.json`, `week2-run-7-kanban.json`,
 `week2-run-8-expense.json`, `week2-fix-4-wordcount-inject.json`) are
 unchanged: qa/code_fixer clusters still fire at the same confidences

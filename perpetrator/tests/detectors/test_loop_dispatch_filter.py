@@ -1,9 +1,11 @@
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from perpetrator.ingest import parse_trace_file
 from perpetrator.extraction import extract_handoffs
 from perpetrator.graph.builder import build_graph
 from perpetrator.detectors.loop import LoopDetector
+from perpetrator.models import Event, EventKind, Payload, PayloadMessage
 from perpetrator.adapters import apply_control_transfer_policy
 from perpetrator.adapters.langgraph import langgraph_control_transfer_policy
 
@@ -45,3 +47,28 @@ def test_genuine_repeat_trace_unchanged_when_no_policy_applied():
     # nothing -- output must be identical to Task 7/8's established behavior.
     hyps = _detect_without_policy("week2-run-3-wordcount.json")
     assert hyps, "expected the genuine qa/code_fixer repeat to still be found without any policy applied"
+
+
+def _event(event_id: str, offset: int) -> Event:
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=offset)
+    return Event(
+        id=event_id, trace_id="t1", parent_id=None, agent="qa", kind=EventKind.LLM_CALL,
+        t_start=start, t_end=start + timedelta(seconds=1),
+        inputs=Payload(messages=[PayloadMessage(role="user", content="verdict?")]), outputs=Payload(),
+        tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
+        control_transfer="linear",
+    )
+
+
+def test_linear_tagged_visit_is_excluded_from_clustering_like_dispatch():
+    # "linear" (an ordinary non-branching transition) is excluded from repeat
+    # candidacy on the same principle as "dispatch": only "cycle_back" (or
+    # unset/None) is repeat-eligible per spec 4.5's positive allowlist. Two
+    # same-agent, same-signature events that would normally cluster (see
+    # test_loop.py's test_fires_at_default_threshold_with_low_confidence) must
+    # NOT fire when both are tagged "linear".
+    a = _event("a", 0)
+    b = _event("b", 300)
+    graph = build_graph([a, b], [])
+    hyps = LoopDetector().detect(graph)
+    assert hyps == []
