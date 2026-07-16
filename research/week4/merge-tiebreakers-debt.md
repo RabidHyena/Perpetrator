@@ -1,9 +1,19 @@
 # Merge layer tie-breakers — tracked debt, not a closed decision
 
+**Update (Task 11 revisit, post-Task 10 D2 redefinition): `merge_hypotheses` no
+longer returns one flat confidence-ranked list.** It returns a `MergeResult`
+with `loop_findings` (ranked) and `corruption_candidates` (an unranked set).
+This document's ranking discussion below applies to `loop_findings` only --
+D2's confidence was proven (Task 10, five falsified discriminators,
+PERPETRATOR_SPEC.md 4.5) not to order corruption candidates by causal
+likelihood, so `corruption_candidates` was deliberately taken out of any
+cross-type or intra-type ranking rather than left in a sort that implied a
+hierarchy the data doesn't support. See PERPETRATOR_SPEC.md 4.6.
+
 Spec §4.6 specifies three ranking factors for merged hypotheses:
 confidence, specificity of failure type, and proximity of the chain's root
 to the start of the trace. `merge_hypotheses` (Week 4, `perpetrator.detectors.merge`)
-implements only the first (confidence-descending).
+implements only the first (confidence-descending), and only for `loop_findings`.
 
 **This is debt, to be revisited at Corpus v2 (Week 5, 30+ traces), not a
 solved problem.** It was deferred, not dropped, because Corpus v1 never

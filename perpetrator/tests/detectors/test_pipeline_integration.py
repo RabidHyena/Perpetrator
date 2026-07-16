@@ -22,8 +22,9 @@ def test_full_pipeline_runs_end_to_end_on_a_loop_trace():
     raw_hypotheses = LoopDetector().detect(graph) + ContextCorruptionDetector().detect(graph)
     merged = merge_hypotheses(raw_hypotheses)
 
-    assert merged, "expected at least the known loop hit on week2-run-8-expense.json"
-    for h in merged:
+    all_hyps = merged.loop_findings + merged.corruption_candidates
+    assert all_hyps, "expected at least the known loop hit on week2-run-8-expense.json"
+    for h in all_hyps:
         assert 0.0 <= h.confidence <= 1.0
         assert h.evidence, "every hypothesis must carry evidence (spec 3.4: evidence обязателен)"
         for e in h.evidence:
@@ -44,7 +45,8 @@ def test_full_pipeline_runs_end_to_end_on_the_killer_demo_trace():
     raw_hypotheses = LoopDetector().detect(graph) + ContextCorruptionDetector().detect(graph)
     merged = merge_hypotheses(raw_hypotheses)
 
-    failure_types = {ft for h in merged for ft in h.failure_type.split("+")}
+    all_hyps = merged.loop_findings + merged.corruption_candidates
+    failure_types = {ft for h in all_hyps for ft in h.failure_type.split("+")}
     assert "context_corruption" in failure_types, "expected the killer demo to produce a context_corruption hypothesis end to end"
 
 
@@ -60,4 +62,6 @@ def test_full_pipeline_runs_end_to_end_on_a_clean_run_without_crashing():
 
     raw_hypotheses = LoopDetector().detect(graph) + ContextCorruptionDetector().detect(graph)
     merged = merge_hypotheses(raw_hypotheses)
-    assert isinstance(merged, list)  # no crash is the assertion; hits/misses aren't claimed either way
+    # no crash is the assertion; hits/misses aren't claimed either way
+    assert isinstance(merged.loop_findings, list)
+    assert isinstance(merged.corruption_candidates, list)
