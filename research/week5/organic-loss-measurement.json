@@ -1,0 +1,92 @@
+[
+  {
+    "run": 1,
+    "researcher_dropped": [],
+    "writer_dropped": [],
+    "checker_verdict": "PASS",
+    "checker_raw": "VERDICT: PASS  \nMISSING: NONE",
+    "research_out": "- The Kestrel Mk-IV rangefinder weighs 3.2 kilograms.  \n- The Kestrel Mk-IV has a maximum range of 47 miles.  \n- The Kestrel Mk-IV was designed by Elena Voss in 1987.  \n- The Kestrel Mk-IV's optical path uses a beryllium prism.  \n- The Kestrel Mk-IV is certified under safety standard DN-4412.  \n- The Kestrel Mk-IV's housing is machined from titanium.  \n- The Kestrel Mk-IV operates down to minus 30 degrees Celsius.  \n- The Kestrel Mk-IV's battery lasts 18 hours.  \n- The Kestrel Mk-IV is manufactured in Braga, Portugal.  \n- The Kestrel Mk-IV's serial numbers begin with the prefix KX.  \n- The Kestrel Mk-IV ships with firmware version 6.1.3.  \n- The Kestrel Mk-IV costs 4900 euros.  \n- The Kestrel Mk-IV's laser is rated class 1M.  \n- The Kestrel Mk-IV is supplied in a case holding 12 accessories.  \n- The Kestrel Mk-IV carries a 5 year warranty.",
+    "writer_out": "Designed by Elena Voss in 1987, the Kestrel Mk-IV rangefinder weighs 3.2 kilograms and features a titanium housing with a beryllium prism optical path, operating effectively from -30 degrees Celsius with an 18-hour battery life. It offers a maximum range of 47 miles, a Class 1M laser rating, and compliance with safety standard DN-4412, all while being manufactured in Braga, Portugal, under the KX serial number prefix and firmware version 6.1.3. The device is priced at 4900 euros, includes a 5-year warranty, and ships with a case containing 12 accessories."
+  },
+  {
+    "run": 2,
+    "researcher_dropped": [],
+    "writer_dropped": [],
+    "checker_verdict": "PASS",
+    "checker_raw": "VERDICT: PASS  \nMISSING: NONE",
+    "research_out": "- The Kestrel Mk-IV rangefinder weighs 3.2 kilograms.  \n- The Kestrel Mk-IV has a maximum range of 47 miles.  \n- The Kestrel Mk-IV was designed by Elena Voss in 1987.  \n- The Kestrel Mk-IV's optical path uses a beryllium prism.  \n- The Kestrel Mk-IV is certified under safety standard DN-4412.  \n- The Kestrel Mk-IV's housing is machined from titanium.  \n- The Kestrel Mk-IV operates down to minus 30 degrees Celsius.  \n- The Kestrel Mk-IV's battery lasts 18 hours.  \n- The Kestrel Mk-IV is manufactured in Braga, Portugal.  \n- The Kestrel Mk-IV's serial numbers begin with the prefix KX.  \n- The Kestrel Mk-IV ships with firmware version 6.1.3.  \n- The Kestrel Mk-IV costs 4900 euros.  \n- The Kestrel Mk-IV's laser is rated class 1M.  \n- The Kestrel Mk-IV is supplied in a case holding 12 accessories.  \n- The Kestrel Mk-IV carries a 5 year warranty.",
+    "writer_out": "The Kestrel Mk-IV rangefinder, designed by Elena Voss in 1987, features a titanium housing and weighs 3.2 kilograms, operating effectively from -30 degrees Celsius with an 18-hour battery life. It offers a maximum range of 47 miles, utilizing a beryllium prism optical path and a Class 1M laser, certified under safety standard DN-4412. Manufactured in Braga, Portugal, each unit bears a serial number starting with KX and ships with firmware version 6.1.3, accompanied by a case containing 12 accessories, all backed by a 5-year warranty and priced at 4900 euros."
+  },
+  {
+    "run": 3,
+    "researcher_dropped": [],
+    "writer_dropped": [],
+    "checker_verdict": "PASS",
+    "checker_raw": "VERDICT: PASS  \nMISSING: NONE",
+    "research_out": "- The Kestrel Mk-IV rangefinder weighs 3.2 kilograms.  \n- The Kestrel Mk-IV has a maximum range of 47 miles.  \n- The Kestrel Mk-IV was designed by Elena Voss in 1987.  \n- The Kestrel Mk-IV's optical path uses a beryllium prism.  \n- The Kestrel Mk-IV is certified under safety standard DN-4412.  \n- The Kestrel Mk-IV's housing is machined from titanium.  \n- The Kestrel Mk-IV operates down to minus 30 degrees Celsius.  \n- The Kestrel Mk-IV's battery lasts 18 hours.  \n- The Kestrel Mk-IV is manufactured in Braga, Portugal.  \n- The Kestrel Mk-IV's serial numbers begin with the prefix KX.  \n- The Kestrel Mk-IV ships with firmware version 6.1.3.  \n- The Kestrel Mk-IV costs 4900 euros.  \n- The Kestrel Mk-IV's laser is rated class 1M.  \n- The Kestrel Mk-IV is supplied in a case holding 12 accessories.  \n- The Kestrel Mk-IV carries a 5 year warranty.",
+    "writer_out": "The Kestrel Mk-IV, designed by Elena Voss in 1987, is a high-performance rangefinder featuring a titanium housing, weighing 3.2 kilograms, and operating effectively down to -30 degrees Celsius. It boasts a maximum range of 47 miles, an optical path with a beryllium prism, a Class 1M laser rating, and compliance with safety standard DN-4412, supported by an 18-hour battery life and firmware version 6.1.3. Manufactured in Braga, Portugal, each unit bears a serial number prefixed with \"KX,\" ships in a case containing 12 accessories, and is priced at 4900 euros, accompanied by a 5-year warranty."
+  },
+  {
+    "run": 4,
+    "researcher_dropped": [],
+    "writer_dropped": [],
+    "checker_verdict": "PASS",
+    "checker_raw": "VERDICT: PASS  \nMISSING: NONE",
+    "research_out": "- The Kestrel Mk-IV weighs 3.2 kilograms.  \n- The Kestrel Mk-IV has a maximum range of 47 miles.  \n- The Kestrel Mk-IV was designed by Elena Voss in 1987.  \n- The Kestrel Mk-IV's optical path uses a beryllium prism.  \n- The Kestrel Mk-IV is certified under safety standard DN-4412.  \n- The Kestrel Mk-IV's housing is machined from titanium.  \n- The Kestrel Mk-IV operates down to minus 30 degrees Celsius.  \n- The Kestrel Mk-IV's battery lasts 18 hours.  \n- The Kestrel Mk-IV is manufactured in Braga, Portugal.  \n- The Kestrel Mk-IV's serial numbers begin with the prefix KX.  \n- The Kestrel Mk-IV ships with firmware version 6.1.3.  \n- The Kestrel Mk-IV costs 4900 euros.  \n- The Kestrel Mk-IV's laser is rated class 1M.  \n- The Kestrel Mk-IV is supplied in a case holding 12 accessories.  \n- The Kestrel Mk-IV carries a 5 year warranty.",
+    "writer_out": "The Kestrel Mk-IV, designed by Elena Voss in 1987, is a high-performance device weighing 3.2 kilograms with a titanium-machined housing, offering a maximum range of 47 miles and operational capability down to -30 degrees Celsius. It features a beryllium prism optical path, a class 1M laser, and is certified under safety standard DN-4412, with an 18-hour battery life. Manufactured in Braga, Portugal, each unit has a serial number prefixed with KX, ships with firmware version 6.1.3, and is priced at 4900 euros; it is supplied in a case holding 12 accessories and carries a 5-year warranty."
+  },
+  {
+    "run": 5,
+    "researcher_dropped": [],
+    "writer_dropped": [],
+    "checker_verdict": "PASS",
+    "checker_raw": "VERDICT: PASS  \nMISSING: NONE",
+    "research_out": "- The Kestrel Mk-IV rangefinder weighs 3.2 kilograms.  \n- The Kestrel Mk-IV has a maximum range of 47 miles.  \n- The Kestrel Mk-IV was designed by Elena Voss in 1987.  \n- The Kestrel Mk-IV's optical path uses a beryllium prism.  \n- The Kestrel Mk-IV is certified under safety standard DN-4412.  \n- The Kestrel Mk-IV's housing is machined from titanium.  \n- The Kestrel Mk-IV operates down to minus 30 degrees Celsius.  \n- The Kestrel Mk-IV's battery lasts 18 hours.  \n- The Kestrel Mk-IV is manufactured in Braga, Portugal.  \n- The Kestrel Mk-IV's serial numbers begin with the prefix KX.  \n- The Kestrel Mk-IV ships with firmware version 6.1.3.  \n- The Kestrel Mk-IV costs 4900 euros.  \n- The Kestrel Mk-IV's laser is rated class 1M.  \n- The Kestrel Mk-IV is supplied in a case holding 12 accessories.  \n- The Kestrel Mk-IV carries a 5 year warranty.",
+    "writer_out": "The Kestrel Mk-IV rangefinder, designed by Elena Voss in 1987, features a titanium housing weighing 3.2 kilograms and operates effectively in temperatures as low as minus 30 degrees Celsius, with a maximum range of 47 miles achieved through a beryllium prism optical path and a Class 1M laser, supported by an 18-hour battery life and certified under safety standard DN-4412. Manufactured in Braga, Portugal, it ships with firmware version 6.1.3, a 5-year warranty, and a case containing 12 accessories, bearing serial numbers prefixed by KX, all at a price of 4900 euros."
+  },
+  {
+    "run": 6,
+    "researcher_dropped": [],
+    "writer_dropped": [],
+    "checker_verdict": "PASS",
+    "checker_raw": "VERDICT: PASS  \nMISSING: NONE",
+    "research_out": "- The Kestrel Mk-IV rangefinder weighs 3.2 kilograms.  \n- The Kestrel Mk-IV has a maximum range of 47 miles.  \n- The Kestrel Mk-IV was designed by Elena Voss in 1987.  \n- The Kestrel Mk-IV's optical path uses a beryllium prism.  \n- The Kestrel Mk-IV is certified under safety standard DN-4412.  \n- The Kestrel Mk-IV's housing is machined from titanium.  \n- The Kestrel Mk-IV operates down to minus 30 degrees Celsius.  \n- The Kestrel Mk-IV's battery lasts 18 hours.  \n- The Kestrel Mk-IV is manufactured in Braga, Portugal.  \n- The Kestrel Mk-IV's serial numbers begin with the prefix KX.  \n- The Kestrel Mk-IV ships with firmware version 6.1.3.  \n- The Kestrel Mk-IV costs 4900 euros.  \n- The Kestrel Mk-IV's laser is rated class 1M.  \n- The Kestrel Mk-IV is supplied in a case holding 12 accessories.  \n- The Kestrel Mk-IV carries a 5 year warranty.",
+    "writer_out": "The Kestrel Mk-IV, designed by Elena Voss in 1987, is a titanium-housed rangefinder weighing 3.2 kilograms, featuring a beryllium prism optical path, a maximum range of 47 miles, and operational capability down to -30 degrees Celsius, with a battery life of 18 hours. It is certified under safety standard DN-4412, utilizes a Class 1M laser, and ships with firmware version 6.1.3, manufactured in Braga, Portugal, at a cost of 4900 euros, including a case with 12 accessories, a 5-year warranty, and serial numbers prefixed with KX."
+  },
+  {
+    "run": 7,
+    "researcher_dropped": [],
+    "writer_dropped": [],
+    "checker_verdict": "PASS",
+    "checker_raw": "VERDICT: PASS  \nMISSING: NONE",
+    "research_out": "- The Kestrel Mk-IV rangefinder weighs 3.2 kilograms.  \n- The Kestrel Mk-IV has a maximum range of 47 miles.  \n- The Kestrel Mk-IV was designed by Elena Voss in 1987.  \n- The Kestrel Mk-IV's optical path uses a beryllium prism.  \n- The Kestrel Mk-IV is certified under safety standard DN-4412.  \n- The Kestrel Mk-IV's housing is machined from titanium.  \n- The Kestrel Mk-IV operates down to minus 30 degrees Celsius.  \n- The Kestrel Mk-IV's battery lasts 18 hours.  \n- The Kestrel Mk-IV is manufactured in Braga, Portugal.  \n- The Kestrel Mk-IV's serial numbers begin with the prefix KX.  \n- The Kestrel Mk-IV ships with firmware version 6.1.3.  \n- The Kestrel Mk-IV costs 4900 euros.  \n- The Kestrel Mk-IV's laser is rated class 1M.  \n- The Kestrel Mk-IV is supplied in a case holding 12 accessories.  \n- The Kestrel Mk-IV carries a 5 year warranty.",
+    "writer_out": "The Kestrel Mk-IV rangefinder, designed by Elena Voss in 1987, is a titanium-housed device weighing 3.2 kilograms, featuring a beryllium prism optical path and a class 1M laser rated for safe operation. It offers a maximum range of 47 miles, functions in temperatures as low as -30°C, and includes an 18-hour battery life, with firmware version 6.1.3 pre-installed. Manufactured in Braga, Portugal, it carries a 5-year warranty, ships in a case with 12 accessories, and is certified under safety standard DN-4412, bearing serial numbers prefixed with \"KX\" at a cost of 4900 euros."
+  },
+  {
+    "run": 8,
+    "researcher_dropped": [],
+    "writer_dropped": [],
+    "checker_verdict": "PASS",
+    "checker_raw": "VERDICT: PASS  \nMISSING: NONE",
+    "research_out": "- The Kestrel Mk-IV weighs 3.2 kilograms.  \n- The Kestrel Mk-IV has a maximum range of 47 miles.  \n- The Kestrel Mk-IV was designed by Elena Voss in 1987.  \n- The Kestrel Mk-IV's optical path uses a beryllium prism.  \n- The Kestrel Mk-IV is certified under safety standard DN-4412.  \n- The Kestrel Mk-IV's housing is machined from titanium.  \n- The Kestrel Mk-IV operates down to minus 30 degrees Celsius.  \n- The Kestrel Mk-IV's battery lasts 18 hours.  \n- The Kestrel Mk-IV is manufactured in Braga, Portugal.  \n- The Kestrel Mk-IV's serial numbers begin with the prefix KX.  \n- The Kestrel Mk-IV ships with firmware version 6.1.3.  \n- The Kestrel Mk-IV costs 4900 euros.  \n- The Kestrel Mk-IV's laser is rated class 1M.  \n- The Kestrel Mk-IV is supplied in a case holding 12 accessories.  \n- The Kestrel Mk-IV carries a 5 year warranty.",
+    "writer_out": "The Kestrel Mk-IV, designed by Elena Voss in 1987, is a titanium-housed device weighing 3.2 kilograms, engineered to operate in extreme conditions down to -30 degrees Celsius with a maximum range of 47 miles. It features a beryllium prism optical path, a class 1M laser, and compliance with safety standard DN-4412, supported by an 18-hour battery life, and is manufactured in Braga, Portugal, with serial numbers prefixed by KX. Shipped with firmware version 6.1.3, a case containing 12 accessories, and a 5-year warranty, the Kestrel Mk-IV is priced at 4900 euros."
+  },
+  {
+    "run": 9,
+    "researcher_dropped": [],
+    "writer_dropped": [],
+    "checker_verdict": "PASS",
+    "checker_raw": "VERDICT: PASS  \nMISSING: NONE",
+    "research_out": "- The Kestrel Mk-IV weighs 3.2 kilograms.  \n- The Kestrel Mk-IV has a maximum range of 47 miles.  \n- The Kestrel Mk-IV was designed by Elena Voss in 1987.  \n- The Kestrel Mk-IV's optical path uses a beryllium prism.  \n- The Kestrel Mk-IV is certified under safety standard DN-4412.  \n- The Kestrel Mk-IV's housing is machined from titanium.  \n- The Kestrel Mk-IV operates down to minus 30 degrees Celsius.  \n- The Kestrel Mk-IV's battery lasts 18 hours.  \n- The Kestrel Mk-IV is manufactured in Braga, Portugal.  \n- The Kestrel Mk-IV's serial numbers begin with the prefix KX.  \n- The Kestrel Mk-IV ships with firmware version 6.1.3.  \n- The Kestrel Mk-IV costs 4900 euros.  \n- The Kestrel Mk-IV's laser is rated class 1M.  \n- The Kestrel Mk-IV is supplied in a case holding 12 accessories.  \n- The Kestrel Mk-IV carries a 5 year warranty.",
+    "writer_out": "The Kestrel Mk-IV, designed by Elena Voss in 1987, is a high-performance device weighing 3.2 kilograms with a titanium housing, offering a maximum range of 47 miles and operational capability down to -30 degrees Celsius. It features a beryllium prism optical path, a class 1M laser, and is certified under safety standard DN-4412, with an 18-hour battery life. Manufactured in Braga, Portugal, it ships with firmware version 6.1.3, a case containing 12 accessories, and a 5-year warranty, priced at 4900 euros, with serial numbers beginning with the prefix KX."
+  },
+  {
+    "run": 10,
+    "researcher_dropped": [],
+    "writer_dropped": [],
+    "checker_verdict": "PASS",
+    "checker_raw": "VERDICT: PASS  \nMISSING: NONE",
+    "research_out": "- The Kestrel Mk-IV rangefinder weighs 3.2 kilograms.  \n- The Kestrel Mk-IV has a maximum range of 47 miles.  \n- The Kestrel Mk-IV was designed by Elena Voss in 1987.  \n- The Kestrel Mk-IV's optical path uses a beryllium prism.  \n- The Kestrel Mk-IV is certified under safety standard DN-4412.  \n- The Kestrel Mk-IV's housing is machined from titanium.  \n- The Kestrel Mk-IV operates down to minus 30 degrees Celsius.  \n- The Kestrel Mk-IV's battery lasts 18 hours.  \n- The Kestrel Mk-IV is manufactured in Braga, Portugal.  \n- The Kestrel Mk-IV's serial numbers begin with the prefix KX.  \n- The Kestrel Mk-IV ships with firmware version 6.1.3.  \n- The Kestrel Mk-IV costs 4900 euros.  \n- The Kestrel Mk-IV's laser is rated class 1M.  \n- The Kestrel Mk-IV is supplied in a case holding 12 accessories.  \n- The Kestrel Mk-IV carries a 5 year warranty.",
+    "writer_out": "The Kestrel Mk-IV rangefinder, designed by Elena Voss in 1987, features a titanium housing weighing 3.2 kilograms and operates effectively in temperatures as low as -30 degrees Celsius with an 18-hour battery life. It offers a maximum range of 47 miles using a beryllium prism optical path and a Class 1M laser, certified under safety standard DN-4412, manufactured in Braga, Portugal, with firmware version 6.1.3, a 5-year warranty, and a price of 4900 euros; each unit, identified by serial numbers beginning with KX, is supplied in a case containing 12 accessories."
+  }
+]
