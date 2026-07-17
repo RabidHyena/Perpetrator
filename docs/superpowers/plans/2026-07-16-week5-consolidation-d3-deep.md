@@ -1,5 +1,14 @@
 # Week 5 — Concept Consolidation + D3 Cost Gate + `--deep` Semantic Layer
 
+> **⚠ STATUS ADDENDUM — 2026-07-17 (post-measurement; read this first).** This plan predates the week-5 measurement arc and is NOT executed as written. Authoritative truth is `PERPETRATOR_SPEC.md` §1.5–§1.8, §6 and `research/week5/langgraph-command-probe-findings.md`. Honest current status:
+>
+> - **Task 1 (TransferMechanics consolidation)** — untouched by findings, **READY**. A real refactor: nest `control_transfer`+`dispatch_index` in a value object, golden snapshot before/after, 110 tests green. **Do FIRST.**
+> - **Task 2 (D3 cost gate)** — **CLOSED by measurement** (`cost_usd` 0/323 events; token proxy unreliable on 83%). Not a build: document as `research/week5/cost-data-gate.md` + a §4.5 note.
+> - **Task 3 (`--deep` judge)** — **NOT built. Zero code.** `perpetrator.deep` does not exist; no `LossReport.lost_spans`; no `JudgeClient`; no judge verdict has ever been produced or fixtured. Task 3.4's original gate (judge on the NoOB `wordcount-inject` trace) is **obsolete** — that trace's failure is Docker-404, not corruption (§6). What the arc DID produce is the first valid **substrate**: a chain-LangGraph trace with addressed `Command(goto=,update=)` transfer (§1.8), a §1.5 reference at the checker, and a causally-clean injection differential (control PASS / injection FAIL on exactly the cut fact — `research/week5/langgraph_differential.py`). But the engine cannot read it yet (`schema_v1` → 0 events) and reconstruction is masked (`fraction=1.000`). The real Task 3 is a full build: **new ingest row (read langgraph-`Command` spans) → D2 on the addressed payload (unmask) + checker-outcome signal → `lost_spans` → judge core (offline, fake-client tested, §4.8 socket-intercept) → LLM checker whose failure does NOT name the cut fact → live judge gate (key required; verdict + reasoning read by eye THEN, with the weak-model asymmetry rule).**
+> - **Order:** Task 1 (isolated refactor) → Task 2 (document) → Task 3 (full build, ending in a live run).
+>
+> Everything below is the original plan text, preserved as the record of thinking at the time. Where it says "build the judge" as if scoped, see the addendum: the substrate is proven, the judge is unbuilt, and no result is fixtured until it actually runs.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Deepen the engine along three axes: (1) collapse four weeks of accumulated patches into one first-class concept — *transfer mechanics* — in both spec and code; (2) run a hard data gate on D3 (cost anomaly) and either build it or record an honest boundary; (3) build the `--deep` LLM-judge layer that D2 was redefined to require (§4.5), behind a flag, with the default path staying offline.
