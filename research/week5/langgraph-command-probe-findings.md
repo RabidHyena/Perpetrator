@@ -195,3 +195,48 @@ candidate (needs a checker-outcome signal too, as on CrewAI) → `--deep` judge
 attributes the failure to the F4 loss. Ground truth (F4) is exact; the trace is
 labeled injection (§6). This is the first end-to-end substrate where the §6
 killer-demo is architecturally possible and honestly labeled.
+
+---
+
+# Part 3 — causal-attribution differential (Docker-404 discipline)
+
+`research/week5/langgraph_differential.py`. A downstream FAIL proves nothing
+about the injection unless a CONTROL run without it PASSES — the week-2 lesson
+(QA "failed from the injection" but actually always failed on Docker-404).
+
+```
+CONTROL   (no injection, F4 delivered):  checker_raw = PASS missing=[]
+INJECTION (F4 cut writer->checker):     checker_raw = FAIL missing=['F4']
+differential (injection minus control): ['F4']
+```
+
+Control is silent; injection fails on exactly F4; the only variable is the cut.
+**Causal attribution is CLEAN — not Docker-404** (there QA failed always; here
+the checker fails only under injection).
+
+**What this proves, and what it does NOT.** The checker is deterministic
+`preserved()` — the anchor ground truth itself. So the clean differential proves
+the INJECTION MECHANISM is causally clean (the cut removes exactly F4, control
+delivers all 15). It does **not** prove a genuine agent fails from losing F4:
+the checker is the measuring instrument, not a victim, and its output literally
+names `F4` — which would hand the `--deep` judge the answer by string, defeating
+the semantic test the judge exists for. A §6 agent-failure demo needs an LLM
+checker whose natural-language failure does NOT name F4, plus this same
+differential re-run live (the CrewAI LLM checker gave 7/10 background FAILs —
+exactly the noise this differential catches).
+
+## Status ledger (measured, not summarized)
+
+| Claim | Status |
+|---|---|
+| Injection mechanism causally clean (control/injection differential) | **PROVEN** (deterministic) |
+| Addressed handoff + F4 loss explicit in the trace | **PROVEN** (goto span + task payloads) |
+| `schema_v1` reads this trace | **NO — 0 events**; new version-matrix row required |
+| Perpetrator sees the loss via reconstruction | **NO — masked**, `fraction=1.000` (checker holds F4 in its §1.5 reference) |
+| D2 emits a candidate on this trace | **NO** — follows from the two rows above |
+| Genuine agent (LLM) failure from lost F4 | **NOT TESTED** — checker is deterministic == GT |
+| `--deep` judge attributes the failure semantically | **BLOCKED** — no candidate exists to judge |
+
+The substrate is finally right (domain conditions structurally present); the
+engine cannot yet consume it. The judge has no input until the ingest row exists,
+the addressed payload is read (unmasked), and a genuine agent failure is produced.
