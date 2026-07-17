@@ -17,13 +17,13 @@ def _event_with_output(event_id: str, output_text: str, is_json: bool) -> Event:
     )
 
 
-def _event_with_input(event_id: str, input_text: str) -> Event:
+def _event_with_input(event_id: str, input_text: str, is_json: bool = False) -> Event:
     return Event(
         id=event_id, trace_id="t1", parent_id=None, agent="file_generator",
         kind=EventKind.LLM_CALL,
         t_start=datetime(2026, 1, 1, 0, 0, 2, tzinfo=timezone.utc),
         t_end=datetime(2026, 1, 1, 0, 0, 3, tzinfo=timezone.utc),
-        inputs=Payload(messages=[PayloadMessage(role="user", content=input_text)]), outputs=Payload(),
+        inputs=Payload(messages=[PayloadMessage(role="user", content=input_text, is_json=is_json)]), outputs=Payload(),
         tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
     )
 
@@ -86,3 +86,47 @@ def test_match_structured_ignores_non_distinctive_repeated_values():
     b = _event_with_input("gen-c-js", "File to generate: c.js\nDependencies: none")
     background = find_background([a, b], shingle_size=20, min_event_count=999)
     assert match_structured(a, b, background) is None
+
+
+def test_match_structured_matches_multiline_unicode_value_despite_escape_differences():
+    # The bug: A's field value is JSON-DECODED (real "\n", real unicode) by
+    # _flatten_json_values, but B's stored JSON input is still RAW/encoded
+    # ("\\n", "\\uXXXX") -- `decoded_value in b.inputs.flat_text()` can never
+    # find it, even though the same string genuinely transferred. Both here
+    # are independently produced JSON encodings of a structure containing
+    # the identical string value.
+    carried_plan = "Step 1: build\nStep 2: ship — done\n├── deployed"
+    architect_output = json.dumps({"plan": carried_plan})
+    a = _event_with_output("architect-1", architect_output, is_json=True)
+
+    b_input = json.dumps({"prior_plan": carried_plan, "extra": "context"})
+    b = _event_with_input("gen-app-js", b_input, is_json=True)
+
+    background = find_background([a, b], shingle_size=20, min_event_count=999)
+    handoff = match_structured(a, b, background)
+
+    assert handoff is not None
+    assert carried_plan in handoff.carried_content
+    assert carried_plan not in handoff.loss_report.lost_fields
+    assert handoff.loss_report.fraction_transferred == 1.0
+
+
+def test_match_structured_still_reports_genuinely_lost_multiline_unicode_value():
+    # The fix must not create false negatives: a multi-line/unicode value
+    # that is genuinely absent from B (under any encoding) must still be
+    # reported lost.
+    matched_note = "same short unique value xyz789"
+    orphan_plan = "Multi-line\nunicode plan — never sent\n├── nowhere"
+    architect_output = json.dumps({"matched_note": matched_note, "orphan_plan": orphan_plan})
+    a = _event_with_output("architect-1", architect_output, is_json=True)
+
+    b_input = json.dumps({"ack": matched_note})
+    b = _event_with_input("gen-app-js", b_input, is_json=True)
+
+    background = find_background([a, b], shingle_size=20, min_event_count=999)
+    handoff = match_structured(a, b, background)
+
+    assert handoff is not None
+    assert matched_note not in handoff.loss_report.lost_fields
+    assert orphan_plan in handoff.loss_report.lost_fields
+    assert handoff.loss_report.fraction_transferred == 0.5

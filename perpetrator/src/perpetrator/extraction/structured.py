@@ -41,6 +41,31 @@ def _is_list_of_records(value: object) -> bool:
     return isinstance(value, list) and len(value) > 0 and all(isinstance(item, dict) for item in value)
 
 
+def _b_decoded_values_text(b: Event) -> str:
+    """B's own decoded, flattened JSON field values -- real characters, not
+    JSON-escaped ones -- for every one of B's input messages that is itself
+    JSON. This is the other half of the A/B escape-mismatch fix: A's side
+    (`_flatten_json_values(decoded)`) already yields real-character string
+    leaves, so comparing them against B's still-encoded `flat_text()` can
+    never find a value containing a character JSON would escape (embedded
+    newline, non-ASCII), even when it genuinely transferred verbatim. B can
+    have zero, one, or several is_json input messages mixed with plain-text
+    ones (schema_v1's `_looks_like_json` flags any qualifying message, not
+    just a single schema_langgraph_task-shaped one) -- decode and flatten
+    each independently. A message flagged is_json that fails to parse is
+    skipped defensively; ingest already guarantees is_json messages parse."""
+    values: list[str] = []
+    for m in b.inputs.messages:
+        if not m.is_json:
+            continue
+        try:
+            b_decoded = json.loads(m.content)
+        except json.JSONDecodeError:
+            continue
+        values.extend(_flatten_json_values(b_decoded))
+    return "".join(values)
+
+
 def match_structured(a: Event, b: Event, background: BackgroundIndex, recipient_index: int | None = None) -> Handoff | None:
     """If A's output contains a JSON message, check whether its decoded,
     significant (non-repeated-within-this-output) field values are present
@@ -88,7 +113,8 @@ def match_structured(a: Event, b: Event, background: BackgroundIndex, recipient_
         return None
 
     b_variable = background.strip_background(b.inputs.flat_text())
-    matched = [v for v in significant if v in b_variable]
+    b_decoded_variable = background.strip_background(_b_decoded_values_text(b))
+    matched = [v for v in significant if v in b_variable or v in b_decoded_variable]
     if not matched:
         return None
 
