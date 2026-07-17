@@ -6,13 +6,16 @@ from pathlib import Path
 import orjson
 
 from perpetrator.models import Event
-from perpetrator.ingest import schema_v1
+from perpetrator.ingest import schema_v1, schema_langgraph_task
 
 # Version matrix (spec 4.1) — ordered list of (detect, build_event) pairs.
 # Add a new row by appending here; existing rows are never modified for a
-# new schema version. schema_v1 is the only confirmed row as of Week 1.
+# new schema version. schema_v1 is LLM-call spans (Week 1); schema_langgraph_task
+# is LangGraph node task spans without LLM messages (Week 5, spec 3.6's
+# addressed-transfer substrate).
 _SCHEMA_ROWS = [
     (schema_v1.detect, schema_v1.build_event),
+    (schema_langgraph_task.detect, schema_langgraph_task.build_event),
 ]
 
 
