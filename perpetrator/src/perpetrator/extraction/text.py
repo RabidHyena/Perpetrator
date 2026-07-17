@@ -1,7 +1,41 @@
 from __future__ import annotations
 
-from perpetrator.models import Event, Handoff, LossReport
+import json
+
+from perpetrator.models import Event, Handoff, LossReport, Payload
 from perpetrator.suppression import BackgroundIndex
+from perpetrator.extraction.structured import _flatten_json_values
+
+
+def _matchable_text(payload: Payload) -> str:
+    """Like Payload.flat_text(), except each is_json message is JSON-decoded
+    and its string leaf values flattened into real-character text first
+    (real newlines/unicode, not "\\n"/"\\uXXXX" escapes) -- the same
+    decode-symmetry fix as match_structured's (commit 38d6588), adapted to
+    match_text's block-tiling shape rather than field-value matching.
+    Without this, block-tiling A's still-JSON-encoded flat_text() can never
+    align against a plain-text counterpart, a structural false-loss (see
+    fix-match-text-brief.md's Repro 1/2). Reuses match_structured's
+    `_flatten_json_values` rather than duplicating it -- both live under
+    perpetrator.extraction and it's the exact same flattening need.
+
+    For a Payload with no is_json messages, this is byte-identical to
+    flat_text() -- verified by the pre-existing test_text.py suite passing
+    unchanged. A message flagged is_json that fails to parse falls back to
+    its raw content (defensive; ingest already guarantees is_json messages
+    parse)."""
+    parts: list[str] = []
+    for m in payload.messages:
+        if not m.is_json:
+            parts.append(m.content)
+            continue
+        try:
+            decoded = json.loads(m.content)
+        except json.JSONDecodeError:
+            parts.append(m.content)
+            continue
+        parts.append("".join(_flatten_json_values(decoded)))
+    return "".join(parts)
 
 
 def _ngram_blocks(text: str, block_size: int) -> list[str]:
@@ -48,8 +82,8 @@ def match_text(
     perpetrator.extraction.text_fuzzy (optional `fuzzy` extra) for that
     capability -- kept available but unwired until real paraphrase data
     justifies it."""
-    a_text = background.strip_background(a.outputs.flat_text())
-    b_variable = background.strip_background(b.inputs.flat_text())
+    a_text = background.strip_background(_matchable_text(a.outputs))
+    b_variable = background.strip_background(_matchable_text(b.inputs))
     truncated_involved = a.outputs.truncated_at_capture or b.inputs.truncated_at_capture
 
     if len(a_text) < min_block_size or not b_variable:
