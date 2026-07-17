@@ -39,7 +39,7 @@ def detect(span: dict) -> bool:
     if _TASK_INPUT_KEY not in keys and _TASK_OUTPUT_KEY not in keys:
         return False
 
-    # Check if output payload is valid (dict, not list)
+    # Check if output payload is valid (dict, not list or scalar)
     attrs = _attrs_by_key(span)
     if _TASK_OUTPUT_KEY in attrs:
         output_json = attrs[_TASK_OUTPUT_KEY]
@@ -47,9 +47,12 @@ def detect(span: dict) -> bool:
             decoded = json.loads(output_json)
         except json.JSONDecodeError:
             return False
+        # decoded itself must be a dict (not a list, string, number, or other scalar)
+        if not isinstance(decoded, dict):
+            return False
         outer = decoded.get("outputs")
-        # Must be a dict (either direct state or Command envelope with .update)
-        # Not a list (command list like [Send(...), ...])
+        # outputs must be a dict (either direct state or Command envelope with .update)
+        # Not a list (command list like [Send(...), ...]) or scalar (string like "output_node")
         if not isinstance(outer, dict):
             return False
 

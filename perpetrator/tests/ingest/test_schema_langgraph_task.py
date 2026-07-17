@@ -41,6 +41,40 @@ def test_detect_rejects_llm_call_spans_with_different_attribute_vocabulary():
     assert detect(span) is False
 
 
+def test_detect_rejects_list_shaped_outputs():
+    # Week 1's route_after_architect returns a list of Send/Redirect commands,
+    # not a state dict. Must be rejected by payload-shape validation.
+    span = _span("execute_task route_after_architect", {"gen_ai.task.output": '{"outputs": [{"type": "Send"}]}'})
+    assert detect(span) is False
+
+
+def test_detect_rejects_string_shaped_outputs():
+    # Some nodes return a scalar string instead of a state dict.
+    span = _span("execute_task route_after_qa", {"gen_ai.task.output": '{"outputs": "output_node"}'})
+    assert detect(span) is False
+
+
+def test_detect_rejects_non_dict_decoded_json_list():
+    # If gen_ai.task.output is a bare list (not wrapped in {"outputs": ...}),
+    # decoded would be a list, not a dict. Must not crash; must return False.
+    span = _span("execute_task some_node", {"gen_ai.task.output": '[{"type": "Send"}]'})
+    assert detect(span) is False
+
+
+def test_detect_rejects_non_dict_decoded_json_string():
+    # If gen_ai.task.output is a bare string (not wrapped in {"outputs": ...}),
+    # decoded would be a string, not a dict. Must not crash; must return False.
+    span = _span("execute_task some_node", {"gen_ai.task.output": '"bare string"'})
+    assert detect(span) is False
+
+
+def test_detect_rejects_non_dict_decoded_json_number():
+    # If gen_ai.task.output is a bare number (not wrapped in {"outputs": ...}),
+    # decoded would be a number, not a dict. Must not crash; must return False.
+    span = _span("execute_task some_node", {"gen_ai.task.output": '5'})
+    assert detect(span) is False
+
+
 def test_derive_agent_strips_trailing_node_suffix():
     assert derive_agent(_span("execute_task writer_node", {})) == "writer"
 
