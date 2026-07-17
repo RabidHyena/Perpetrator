@@ -8,6 +8,25 @@ def _ngram_blocks(text: str, block_size: int) -> list[str]:
     return [text[i : i + block_size] for i in range(0, len(text), block_size) if len(text[i : i + block_size]) >= block_size]
 
 
+def _contiguous_lost_spans(blocks: list[str], matched_flags: list[bool], max_spans: int = 20, max_span_len: int = 4000) -> list[str]:
+    """Merge runs of adjacent unmatched blocks back into contiguous source
+    text. Blocks are consecutive tiles of the same string, so a run of
+    unmatched ones is a real, readable region of A's output that never
+    reached B -- unlike the tiles themselves."""
+    spans: list[str] = []
+    current: list[str] = []
+    for block, matched in zip(blocks, matched_flags):
+        if matched:
+            if current:
+                spans.append("".join(current)[:max_span_len])
+                current = []
+        else:
+            current.append(block)
+    if current:
+        spans.append("".join(current)[:max_span_len])
+    return spans[:max_spans]
+
+
 def match_text(
     a: Event,
     b: Event,
@@ -50,7 +69,8 @@ def match_text(
     if not a_blocks:
         return None
 
-    matched_blocks = [blk for blk in a_blocks if blk in b_variable]
+    matched_flags = [blk in b_variable for blk in a_blocks]
+    matched_blocks = [blk for blk, matched in zip(a_blocks, matched_flags) if matched]
     fraction = len(matched_blocks) / len(a_blocks)
     if fraction < similarity_threshold:
         return None
@@ -63,5 +83,9 @@ def match_text(
         carried_content=" ".join(matched_blocks)[:2000],
         mode="text",
         confidence=confidence,
-        loss_report=LossReport(fraction_transferred=fraction, truncated_at_capture_involved=truncated_involved),
+        loss_report=LossReport(
+            fraction_transferred=fraction,
+            lost_spans=_contiguous_lost_spans(a_blocks, matched_flags),
+            truncated_at_capture_involved=truncated_involved,
+        ),
     )

@@ -99,11 +99,24 @@ class LossReport(BaseModel):
     payloads flagged truncated_at_capture must not participate in the loss
     estimate, since capture-time truncation and handoff-caused loss are
     otherwise indistinguishable.
+
+    lost_spans holds the contiguous runs of source content that did NOT reach
+    the recipient (text mode) -- spec 4.2 point 4's "потерянные блоки", the
+    half of the loss report that went unimplemented until Week 5. Recording
+    only fraction_transferred answers "how much vanished" but not "what",
+    and "what" is precisely the material a semantic consumer needs: the
+    --deep judge (spec 3.3) compares the SEMANTICS of what was lost against
+    what the downstream failure was about. Spans, not the raw fixed-size
+    block tiles, because adjacent unmatched tiles are contiguous in the
+    source and a bag of 20-char shards is not something meaning can be read
+    from. Structured mode populates lost_fields instead; lost_sections
+    (real markdown/structural sections) remains unimplemented.
     """
 
     fraction_transferred: float
     lost_fields: list[str] = []
     lost_sections: list[str] = []
+    lost_spans: list[str] = []
     truncated_at_capture_involved: bool = False
 
 
