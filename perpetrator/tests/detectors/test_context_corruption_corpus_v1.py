@@ -3,9 +3,9 @@ from pathlib import Path
 from perpetrator.ingest import parse_trace_file
 from perpetrator.extraction import extract_handoffs
 from perpetrator.graph.builder import build_graph
-from perpetrator.adapters import apply_outcome_policy, apply_control_transfer_policy, apply_dispatch_index_policy
+from perpetrator.adapters import apply_outcome_policy, apply_transfer_policy
 from perpetrator.adapters.noob import noob_outcome_policy
-from perpetrator.adapters.langgraph import langgraph_control_transfer_policy, langgraph_dispatch_index_policy
+from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.detectors.context_corruption import ContextCorruptionDetector
 
 CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "corpus"
@@ -14,8 +14,7 @@ CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "co
 def _detect(trace_file: str):
     result = parse_trace_file(CORPUS / trace_file)
     events = apply_outcome_policy(result.events, noob_outcome_policy)
-    events = apply_control_transfer_policy(events, langgraph_control_transfer_policy)
-    events = apply_dispatch_index_policy(events, langgraph_dispatch_index_policy)
+    events = apply_transfer_policy(events, langgraph_transfer_policy)
     handoffs = extract_handoffs(events)  # REAL default-threshold extraction, not empty
     graph = build_graph(events, handoffs)
     return ContextCorruptionDetector().detect(graph), events

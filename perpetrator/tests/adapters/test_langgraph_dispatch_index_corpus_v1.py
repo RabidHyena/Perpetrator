@@ -1,10 +1,7 @@
 from pathlib import Path
 
 from perpetrator.ingest import parse_trace_file
-from perpetrator.adapters.langgraph import (
-    langgraph_control_transfer_policy,
-    langgraph_dispatch_index_policy,
-)
+from perpetrator.adapters.langgraph import langgraph_transfer_policy
 
 CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "corpus"
 
@@ -22,8 +19,9 @@ def test_dispatch_events_get_a_non_none_index_and_non_dispatch_events_get_none()
 
     dispatch_seen = False
     for event in result.events:
-        control_transfer = langgraph_control_transfer_policy(event)
-        dispatch_index = langgraph_dispatch_index_policy(event)
+        transfer = langgraph_transfer_policy(event)
+        control_transfer = transfer.control_transfer
+        dispatch_index = transfer.dispatch_index
         if control_transfer == "dispatch":
             dispatch_seen = True
             assert dispatch_index is not None, (

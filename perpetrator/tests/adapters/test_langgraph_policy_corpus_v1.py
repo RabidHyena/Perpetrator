@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from perpetrator.ingest import parse_trace_file
-from perpetrator.adapters.langgraph import langgraph_control_transfer_policy
+from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.detectors.loop import _group_node_visits
 
 CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "corpus"
@@ -38,7 +38,7 @@ def test_never_dispatch_agents_are_never_marked_dispatch_across_corpus_v1():
         visits = _group_node_visits(result.events)
         for v in visits:
             if v.representative.agent in NEVER_DISPATCH_AGENTS:
-                control_transfer = langgraph_control_transfer_policy(v.representative)
+                control_transfer = langgraph_transfer_policy(v.representative).control_transfer
                 assert control_transfer != "dispatch", (
                     f"{trace_file}: visit {v.representative.id} (agent={v.representative.agent}) "
                     f"was marked 'dispatch' -- these agents are never fan-out-dispatched in Corpus v1"
@@ -51,7 +51,7 @@ def test_file_generator_is_always_marked_dispatch_across_corpus_v1():
         visits = _group_node_visits(result.events)
         for v in visits:
             if v.representative.agent == ALWAYS_DISPATCH_AGENT:
-                control_transfer = langgraph_control_transfer_policy(v.representative)
+                control_transfer = langgraph_transfer_policy(v.representative).control_transfer
                 assert control_transfer == "dispatch", (
                     f"{trace_file}: visit {v.representative.id} (agent=file_generator) "
                     f"was NOT marked 'dispatch' -- file_generator is never reached via a branch "

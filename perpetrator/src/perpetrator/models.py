@@ -44,6 +44,32 @@ class Payload(BaseModel):
         return "".join(m.content for m in self.messages)
 
 
+class TransferMechanics(BaseModel):
+    """How control and data reached this event: the addressing structure and
+    the control-transfer type, both recovered from the framework's transfer
+    mechanics (spec 3.6).
+
+    These are ONE concept, not two fields that happen to sit together: both
+    answer "how did this call get here", and both are recovered by ONE policy
+    from ONE family of framework-engine attributes (for LangGraph:
+    langgraph_triggers and langgraph_path, emitted by the Pregel runtime).
+    They were introduced separately during Week 4 -- control_transfer to stop
+    D1 firing on parallel fan-out, dispatch_index to stop D2 counting other
+    siblings' records as "lost" -- and only afterwards turned out to be the
+    same idea seen from two detectors.
+
+    An empty TransferMechanics (both None) means "no opinion" -- the default
+    until a caller explicitly applies a perpetrator.adapters policy. It never
+    means "linear" or "not dispatched".
+
+    Deliberately NOT part of this type: Event.outcome. That is a different
+    axis -- outcome is "what happened", transfer is "how it arrived".
+    """
+
+    control_transfer: Literal["cycle_back", "dispatch", "linear"] | None = None
+    dispatch_index: int | None = None
+
+
 class Event(BaseModel):
     id: str
     trace_id: str
@@ -60,8 +86,7 @@ class Event(BaseModel):
     cost_usd: float | None
     status: str
     outcome: Literal["success", "failure"] | None = None
-    control_transfer: Literal["cycle_back", "dispatch", "linear"] | None = None
-    dispatch_index: int | None = None
+    transfer: TransferMechanics = TransferMechanics()
     attrs: dict[str, str] = {}
 
 

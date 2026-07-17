@@ -123,36 +123,36 @@ def test_event_control_transfer_defaults_to_none():
         t_start=datetime(2026, 1, 1, tzinfo=timezone.utc), t_end=datetime(2026, 1, 1, tzinfo=timezone.utc),
         inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
     )
-    assert e.control_transfer is None
+    assert e.transfer.control_transfer is None
 
 
 def test_event_control_transfer_accepts_dispatch_and_roundtrips():
     from datetime import datetime, timezone
-    from perpetrator.models import Event, EventKind, Payload
+    from perpetrator.models import Event, EventKind, Payload, TransferMechanics
 
     e = Event(
         id="a", trace_id="t1", parent_id=None, agent="qa", kind=EventKind.LLM_CALL,
         t_start=datetime(2026, 1, 1, tzinfo=timezone.utc), t_end=datetime(2026, 1, 1, tzinfo=timezone.utc),
         inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
-        control_transfer="dispatch",
+        transfer=TransferMechanics(control_transfer="dispatch"),
     )
     restored = Event.model_validate_json(e.model_dump_json())
-    assert restored.control_transfer == "dispatch"
+    assert restored.transfer.control_transfer == "dispatch"
 
 
 def test_event_control_transfer_accepts_cycle_back_and_linear():
     from datetime import datetime, timezone
-    from perpetrator.models import Event, EventKind, Payload
+    from perpetrator.models import Event, EventKind, Payload, TransferMechanics
 
     base = dict(
         id="a", trace_id="t1", parent_id=None, agent="qa", kind=EventKind.LLM_CALL,
         t_start=datetime(2026, 1, 1, tzinfo=timezone.utc), t_end=datetime(2026, 1, 1, tzinfo=timezone.utc),
         inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
     )
-    e1 = Event(**base, control_transfer="cycle_back")
-    e2 = Event(**base, control_transfer="linear")
-    assert Event.model_validate_json(e1.model_dump_json()).control_transfer == "cycle_back"
-    assert Event.model_validate_json(e2.model_dump_json()).control_transfer == "linear"
+    e1 = Event(**base, transfer=TransferMechanics(control_transfer="cycle_back"))
+    e2 = Event(**base, transfer=TransferMechanics(control_transfer="linear"))
+    assert Event.model_validate_json(e1.model_dump_json()).transfer.control_transfer == "cycle_back"
+    assert Event.model_validate_json(e2.model_dump_json()).transfer.control_transfer == "linear"
 
 
 def test_event_dispatch_index_defaults_to_none():
@@ -164,18 +164,18 @@ def test_event_dispatch_index_defaults_to_none():
         t_start=datetime(2026, 1, 1, tzinfo=timezone.utc), t_end=datetime(2026, 1, 1, tzinfo=timezone.utc),
         inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
     )
-    assert e.dispatch_index is None
+    assert e.transfer.dispatch_index is None
 
 
 def test_event_dispatch_index_accepts_int_and_roundtrips():
     from datetime import datetime, timezone
-    from perpetrator.models import Event, EventKind, Payload
+    from perpetrator.models import Event, EventKind, Payload, TransferMechanics
 
     e = Event(
         id="a", trace_id="t1", parent_id=None, agent="file_generator", kind=EventKind.LLM_CALL,
         t_start=datetime(2026, 1, 1, tzinfo=timezone.utc), t_end=datetime(2026, 1, 1, tzinfo=timezone.utc),
         inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
-        dispatch_index=2,
+        transfer=TransferMechanics(dispatch_index=2),
     )
     restored = Event.model_validate_json(e.model_dump_json())
-    assert restored.dispatch_index == 2
+    assert restored.transfer.dispatch_index == 2

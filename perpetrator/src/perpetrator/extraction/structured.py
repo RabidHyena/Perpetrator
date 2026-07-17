@@ -49,8 +49,8 @@ def match_structured(a: Event, b: Event, background: BackgroundIndex, recipient_
     else None (spec 4.2 point 3, Week 1's 37/37-field finding).
 
     recipient_index (spec 4.2, v0.3 refinement): when B is a Send()-dispatched
-    recipient (its Event.dispatch_index, populated via
-    perpetrator.adapters.langgraph.langgraph_dispatch_index_policy), A's
+    recipient (its Event.transfer.dispatch_index, populated via
+    perpetrator.adapters.langgraph.langgraph_transfer_policy), A's
     output may be a broadcast whose single list-of-records field addresses
     each recipient by exactly ONE entry. Scoping the loss denominator to that
     one entry (plus all shared/broadcast fields) avoids counting OTHER

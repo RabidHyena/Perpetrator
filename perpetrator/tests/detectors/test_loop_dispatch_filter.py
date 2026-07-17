@@ -5,16 +5,16 @@ from perpetrator.ingest import parse_trace_file
 from perpetrator.extraction import extract_handoffs
 from perpetrator.graph.builder import build_graph
 from perpetrator.detectors.loop import LoopDetector
-from perpetrator.models import Event, EventKind, Payload, PayloadMessage
-from perpetrator.adapters import apply_control_transfer_policy
-from perpetrator.adapters.langgraph import langgraph_control_transfer_policy
+from perpetrator.models import Event, EventKind, Payload, PayloadMessage, TransferMechanics
+from perpetrator.adapters import apply_transfer_policy
+from perpetrator.adapters.langgraph import langgraph_transfer_policy
 
 CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "corpus"
 
 
 def _detect_with_policy(trace_file: str):
     result = parse_trace_file(CORPUS / trace_file)
-    events = apply_control_transfer_policy(result.events, langgraph_control_transfer_policy)
+    events = apply_transfer_policy(result.events, langgraph_transfer_policy)
     handoffs = extract_handoffs(events)
     graph = build_graph(events, handoffs)
     return LoopDetector().detect(graph)
@@ -56,7 +56,7 @@ def _event(event_id: str, offset: int) -> Event:
         t_start=start, t_end=start + timedelta(seconds=1),
         inputs=Payload(messages=[PayloadMessage(role="user", content="verdict?")]), outputs=Payload(),
         tokens_in=None, tokens_out=None, cost_usd=None, status="ok",
-        control_transfer="linear",
+        transfer=TransferMechanics(control_transfer="linear"),
     )
 
 

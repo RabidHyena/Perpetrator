@@ -170,7 +170,7 @@ class LoopDetector:
         # construction, a retry/cycle-back of the same call. When no
         # control_transfer policy was applied, every event's control_transfer
         # is None by default, so nothing is filtered here.
-        visits = [v for v in visits if v.representative.control_transfer not in ("dispatch", "linear")]
+        visits = [v for v in visits if v.representative.transfer.control_transfer not in ("dispatch", "linear")]
         clusters = _cluster_node_visits(visits, self.core_similarity_threshold)
 
         hypotheses: list[RootCauseHypothesis] = []

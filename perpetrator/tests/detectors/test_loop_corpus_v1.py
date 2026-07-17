@@ -2,8 +2,8 @@ from pathlib import Path
 
 from perpetrator.ingest import parse_trace_file
 from perpetrator.extraction import extract_handoffs
-from perpetrator.adapters import apply_control_transfer_policy
-from perpetrator.adapters.langgraph import langgraph_control_transfer_policy
+from perpetrator.adapters import apply_transfer_policy
+from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.graph.builder import build_graph
 from perpetrator.detectors.loop import LoopDetector
 
@@ -22,7 +22,7 @@ REPEAT_TRACES = ["week2-run-3-wordcount.json", "week2-run-8-expense.json", "week
 # All 9 traces below were, pre-fix, file_generator fan-out false positives
 # (measured during Task 8: 0/14 corpus traces were exempt -- see
 # loop-threshold-calibration.md's "Task 8 validation finding" section for
-# the full investigation). Applying langgraph_control_transfer_policy excludes
+# the full investigation). Applying langgraph_transfer_policy excludes
 # dispatch-triggered (fan-out) visits from repeat candidacy entirely (spec
 # 3.1, 4.5), so LoopDetector correctly reports nothing on any of them --
 # not because they share one label, but because none has a genuine repeated
@@ -63,7 +63,7 @@ def _detect(trace_file: str):
     # intentionally omitted here since LoopDetector never reads either
     # field; see test_context_corruption_corpus_v1.py's _detect() for the
     # full three-policy pattern D2 needs.
-    events = apply_control_transfer_policy(result.events, langgraph_control_transfer_policy)
+    events = apply_transfer_policy(result.events, langgraph_transfer_policy)
     handoffs = extract_handoffs(events)
     graph = build_graph(events, handoffs)
     return LoopDetector().detect(graph)
