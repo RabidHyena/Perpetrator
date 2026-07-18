@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import networkx as nx
 
 from perpetrator.extraction import extract_handoffs
@@ -9,6 +11,31 @@ from perpetrator.models import Event, Evidence, RootCauseHypothesis
 DEFAULT_LOSS_THRESHOLD = 0.5
 DEFAULT_WEAK_MATCH_THRESHOLD = 0.15
 MAX_CORRUPTION_CONFIDENCE = 0.9
+
+_FENCE_RE = re.compile(r"```[a-zA-Z]*\n?|```")
+_TAG_RE = re.compile(r"</?[a-zA-Z][a-zA-Z0-9]*[^>]*>")
+
+
+def _is_pure_markup(span: str) -> bool:
+    """True if, after stripping code-fence markers and HTML/XML tags, fewer
+    than 4 alphabetic characters remain -- syntax with no identifiable
+    content, distinguished from short-but-real fragments (a comment, a
+    function name, an import target) which retain >=4 letters. Derived from
+    a full-content review of 8 lost_spans candidates that looked
+    boilerplate-ish in the measurement script's truncated 3-line preview
+    (research/week5/candidacy-extension-output.txt): only 1 of those 8 was
+    actually pure markup once the full, untruncated lost_spans were read --
+    the other 7 carried a real (if short) identifier fragment or had
+    substantial content elsewhere in the same candidate's span list. This
+    rule, derived from that 8-candidate sample, was then validated against
+    the COMPLETE set of 212 corpus-wide introduced candidates (not just the
+    sample it was derived from): it excludes exactly 1 of 212, and both
+    reference genuine candidates used throughout this gate's write-up (the
+    jobqueue dashboard-SLA pair and the bookmarks Search-by-Content pair)
+    survive it. See research/week5/task3-candidacy-extension-gate.md for the
+    full derivation and validation numbers."""
+    stripped = _TAG_RE.sub("", _FENCE_RE.sub("", span))
+    return sum(1 for c in stripped if c.isalpha()) < 4
 
 
 def _is_failure(event: Event) -> bool:
@@ -34,12 +61,35 @@ class ContextCorruptionDetector:
     """D2 (spec 4.5): a deterministic CANDIDATE GENERATOR, not a root-cause
     verdict. It narrows the full trace down to the small set of lossy
     handoffs (more than loss_threshold of source content lost, or specific
-    structured fields lost) that causally reach a downstream failure -- it
-    does NOT rank or select "the" cause among the candidates it returns.
-    Precise causal attribution among candidates requires semantic judgment
-    (what was actually addressed to the recipient, and whether its loss
-    mattered to the failure), which is out of scope for this deterministic
-    layer and left to a future --deep LLM-judge feature (spec 3.3).
+    structured fields or spans lost) that causally reach a downstream
+    failure -- it does NOT rank or select "the" cause among the candidates
+    it returns. Precise causal attribution among candidates requires
+    semantic judgment (what was actually addressed to the recipient, and
+    whether its loss mattered to the failure), which is out of scope for
+    this deterministic layer and left to a future --deep LLM-judge feature
+    (spec 3.3).
+
+    The lost_fields/lost_spans exemption from loss_threshold is deliberate:
+    a single lost fact is significant because it was lost, not because of
+    what fraction of the total content it represents (величина порчи
+    семантична, не лексический процент). lost_spans is text-mode's
+    equivalent of structured mode's lost_fields -- both grant candidacy on
+    their own regardless of fraction_transferred.
+
+    lost_spans is narrowed by _is_pure_markup before it can grant candidacy:
+    a lost span that is nothing but code-fence/HTML-tag syntax (no >=4-letter
+    content once that syntax is stripped) is excluded, because lost_spans
+    (Extraction, Task 3.2) reports ground truth on what text failed to
+    transfer -- including syntax fragments with no semantic payload -- and
+    D2's job is to judge which of those are significant, not to re-report
+    them all. lost_fields is NOT narrowed the same way: a structured field
+    name is inherently identifying (there is no "pure markup" reading of a
+    missing JSON key), so the exemption there is unconditional. Measured on
+    Corpus v1 (research/week5/task3-candidacy-extension-gate.md): this
+    narrowing removes exactly 1 of 212 candidates that bool(lost_spans)
+    alone would have introduced, and both reference genuine candidates used
+    throughout that gate (the jobqueue dashboard-SLA pair, the bookmarks
+    Search-by-Content pair) survive it.
 
     This redefinition is a measured conclusion, not a design preference:
     five separate discriminators (hop-distance, temporal-edge path
@@ -76,7 +126,11 @@ class ContextCorruptionDetector:
         for h in weak_handoffs:
             if h.loss_report.truncated_at_capture_involved:
                 continue
-            lossy = h.loss_report.fraction_transferred < self.loss_threshold or bool(h.loss_report.lost_fields)
+            lossy = (
+                h.loss_report.fraction_transferred < self.loss_threshold
+                or bool(h.loss_report.lost_fields)
+                or any(not _is_pure_markup(s) for s in h.loss_report.lost_spans)
+            )
             if not lossy:
                 continue
             if h.to_event_id not in graph.graph:

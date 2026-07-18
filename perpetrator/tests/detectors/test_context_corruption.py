@@ -99,3 +99,122 @@ def test_excludes_truncated_at_capture_handoffs():
     graph = build_graph([a, b, c], [])
     hyps = ContextCorruptionDetector().detect(graph)
     assert hyps == [], "capture-time truncation must be excluded from corruption verdicts (spec 2, 4.2 point 4)"
+
+
+def _block(prefix: str, index: int) -> str:
+    """One 20-char block matching match_text's default min_block_size
+    (perpetrator.extraction.text) so it either transfers whole or is lost
+    whole -- prefix + zero-padded index, right-padded with 'x' to 20 chars.
+    Always has >=4 alpha chars (the prefix, plus 'x' itself is alphabetic),
+    i.e. never pure markup under _is_pure_markup."""
+    core = f"{prefix}{index:03d}"
+    return core + "x" * (20 - len(core))
+
+
+# Exactly 20 chars (match_text's block size) of pure HTML-tag syntax --
+# strips to whitespace only (0 alpha chars) under _is_pure_markup, modeling
+# the one genuinely-content-free residual candidate found in the Task 3.3
+# gate's full-content review (research/week5/task3-candidacy-extension-gate.md).
+_MARKUP_BLOCK = "  </script>\n</body>\n"
+assert len(_MARKUP_BLOCK) == 20
+
+
+def _text_with_lost_blocks(n_blocks: int, lost: dict[int, str]) -> tuple[str, str]:
+    """Build an n_blocks*20-char source text from distinct 20-char filler
+    blocks, with the blocks at the given positions replaced by the caller's
+    content and withheld from the recipient text. Gives exact control over
+    which block position(s) become D2's lost_spans and what they contain,
+    while keeping fraction_transferred high whenever few positions are lost
+    -- so the lost_spans OR-clause under test, not the fraction_transferred
+    threshold, is what actually decides candidacy."""
+    blocks = [lost.get(i, _block("FILL", i)) for i in range(n_blocks)]
+    a_text = "".join(blocks)
+    b_text = "".join(blk for i, blk in enumerate(blocks) if i not in lost)
+    return a_text, b_text
+
+
+def _graph_with_high_fraction_but_nonempty_lost_spans_reaching_a_failure():
+    # 9 of 10 blocks transfer (fraction_transferred=0.9, well above
+    # loss_threshold=0.5); the one lost block carries real content, so it
+    # must still grant candidacy on its own via the lost_spans OR-clause.
+    a_text, b_text = _text_with_lost_blocks(10, {5: _block("REAL", 5)})
+    a = _event("a", "sa", 0, out_text=a_text)
+    b = _event("b", "architect", 5, in_text=b_text, parent_id="a")
+    c = _event("c", "qa", 3000, status="error", parent_id="b")
+    return build_graph([a, b, c], [])
+
+
+def _graph_with_lossless_handoff_reaching_a_failure():
+    # Full transfer (fraction_transferred=1.0, lost_spans==[]) -- must not
+    # become a candidate just because the predicate grew extra OR-clauses.
+    text = "".join(_block("FILL", i) for i in range(5))
+    a = _event("a", "sa", 0, out_text=text)
+    b = _event("b", "architect", 5, in_text=text, parent_id="a")
+    c = _event("c", "qa", 3000, status="error", parent_id="b")
+    return build_graph([a, b, c], [])
+
+
+def _graph_with_pure_markup_lost_spans_reaching_a_failure():
+    # 9 of 10 blocks transfer; the one lost block is pure HTML-tag syntax
+    # with no identifiable content -- must NOT grant candidacy.
+    a_text, b_text = _text_with_lost_blocks(10, {5: _MARKUP_BLOCK})
+    a = _event("a", "sa", 0, out_text=a_text)
+    b = _event("b", "architect", 5, in_text=b_text, parent_id="a")
+    c = _event("c", "qa", 3000, status="error", parent_id="b")
+    return build_graph([a, b, c], [])
+
+
+def _graph_with_mixed_lost_spans_reaching_a_failure():
+    # 8 of 10 blocks transfer; two NON-adjacent blocks are lost (so
+    # _contiguous_lost_spans reports them as two separate spans), one pure
+    # markup and one real content -- must still grant candidacy via the real one.
+    a_text, b_text = _text_with_lost_blocks(10, {2: _MARKUP_BLOCK, 6: _block("REAL", 6)})
+    a = _event("a", "sa", 0, out_text=a_text)
+    b = _event("b", "architect", 5, in_text=b_text, parent_id="a")
+    c = _event("c", "qa", 3000, status="error", parent_id="b")
+    return build_graph([a, b, c], [])
+
+
+def test_d2_candidacy_fires_on_lost_spans_alone_even_with_high_fraction():
+    # A single lost fact out of many can carry fraction_transferred well
+    # above loss_threshold (0.5) -- lost_spans must still grant candidacy,
+    # mirroring the existing bool(lost_fields) exemption for structured mode,
+    # as long as the lost content isn't pure markup (_is_pure_markup).
+    graph = _graph_with_high_fraction_but_nonempty_lost_spans_reaching_a_failure()
+
+    hypotheses = ContextCorruptionDetector().detect(graph)
+
+    assert hypotheses, "a non-empty, non-markup lost_spans must grant candidacy regardless of fraction_transferred"
+
+
+def test_d2_negative_control_stays_clean_with_extended_predicate():
+    # A handoff with NO loss (lost_spans empty, fraction=1.0) must not become
+    # a candidate just because the predicate grew extra OR-clauses.
+    graph = _graph_with_lossless_handoff_reaching_a_failure()
+
+    hypotheses = ContextCorruptionDetector().detect(graph)
+
+    assert not hypotheses
+
+
+def test_d2_candidacy_does_not_fire_when_lost_spans_are_pure_markup():
+    # A lost_spans list whose only entry is code-fence/HTML-tag syntax with
+    # no identifiable content (_is_pure_markup) must NOT grant candidacy --
+    # this is the narrowing derived from the Task 3.3 gate's full-content
+    # review (research/week5/task3-candidacy-extension-gate.md).
+    graph = _graph_with_pure_markup_lost_spans_reaching_a_failure()
+
+    hypotheses = ContextCorruptionDetector().detect(graph)
+
+    assert not hypotheses, "a lost_spans list that is entirely pure markup must not grant candidacy"
+
+
+def test_d2_candidacy_fires_via_the_real_span_in_a_mixed_lost_spans_list():
+    # A lost_spans list containing BOTH a pure-markup fragment and a real
+    # fragment must still grant candidacy -- any() over the non-markup
+    # fragments is enough, one pure-markup entry doesn't poison the rest.
+    graph = _graph_with_mixed_lost_spans_reaching_a_failure()
+
+    hypotheses = ContextCorruptionDetector().detect(graph)
+
+    assert hypotheses, "a mixed lost_spans list must still grant candidacy via its non-markup entry"
