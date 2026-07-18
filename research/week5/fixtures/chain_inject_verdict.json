@@ -1,0 +1,5 @@
+{
+  "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+  "raw_response": "{\n  \"ranked\": [\n    {\n      \"candidate_id\": \"eqJFQeSBVN0=->A7q1eZKnnSo=\",\n      \"rank\": 1,\n      \"semantic_relevance\": 1.0,\n      \"reasoning\": \"The lost content explicitly states the material composition (beryllium) of a prism in the optical path, directly addressing the missing information that caused the completeness failure.\"\n    }\n  ],\n  \"decisive\": true,\n  \"abstention_reason\": null\n}",
+  "failure_description": "The draft mentions the Kestrel Mk-IV's laser is rated class 1M but does not specify the material composition of this optical component or any other optical elements (e.g., lenses, prisms). Since the optical system is partially described (via the laser reference) but lacks material details for the components it does mention, the completeness requirement is unmet.  \n\nCOMPLETENESS: FAIL"
+}

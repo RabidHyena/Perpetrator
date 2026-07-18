@@ -1,0 +1,12 @@
+D2 produced 1 corruption candidates (deterministic, unranked):
+  eqJFQeSBVN0=->A7q1eZKnnSo=     researcher -> checker    confidence=0.823
+
+failure description (checker's own explanation): "The draft mentions the Kestrel Mk-IV's laser is rated class 1M but does not specify the material composition of this optical component or any other optical elements (e.g., lenses, prisms). Since the optical system is partially described (via the laser reference) but lacks material details for the components it does mention, the completeness requirement is unmet.  \n\nCOMPLETENESS: FAIL"
+
+=== JUDGE VERDICT ===
+decisive: True
+abstention_reason: None
+  rank 1  relevance 1.00  researcher  eqJFQeSBVN0=->A7q1eZKnnSo=
+      The lost content explicitly states the material composition (beryllium) of a prism in the optical path, directly addressing the missing information that caused the completeness failure.
+
+recorded fixture -> C:\workspace\Perpetrator\research\week5\fixtures\chain_inject_verdict.json
