@@ -47,11 +47,17 @@ def _is_failure(event: Event) -> bool:
 
 
 def _find_downstream_failure(graph: CausalGraph, from_event_id: str) -> Event | None:
-    """First failing Event reachable from from_event_id, earliest by t_start."""
+    """First failing Event reachable from from_event_id -- INCLUSIVE of
+    from_event_id itself, earliest by t_start. Self-inclusive because a
+    handoff's recipient can itself be the failing event with no further hop
+    (spec 3.3/4.5): the addressed-injection substrate's checker receives
+    corrupted context and fails on it directly. Corpus v1's own candidates
+    never hit this case (every corruption source's recipient there has a
+    distinct, later failure downstream), which is why this was dormant."""
     if from_event_id not in graph.graph:
         return None
-    descendants = nx.descendants(graph.graph, from_event_id)
-    failures = [graph.events_by_id[node_id] for node_id in descendants if _is_failure(graph.events_by_id[node_id])]
+    candidates = {from_event_id} | nx.descendants(graph.graph, from_event_id)
+    failures = [graph.events_by_id[node_id] for node_id in candidates if _is_failure(graph.events_by_id[node_id])]
     if not failures:
         return None
     return min(failures, key=lambda e: e.t_start)
@@ -141,9 +147,18 @@ class ContextCorruptionDetector:
                 continue
 
             path = nx.shortest_path(graph.graph, h.to_event_id, failure.id)
-            chain_confidence = path_confidence(graph, path)
-            if chain_confidence is None:
-                continue  # only a temporal-only path connects source to failure -- not a claim (spec 3.3)
+            if failure.id == h.to_event_id:
+                # The recipient IS the failure: zero hops, the strongest
+                # possible causal link -- no intermediate edge's uncertainty
+                # to bottleneck through via path_confidence (which is
+                # edge-based and structurally undefined for a single-node
+                # path). The handoff's own confidence carries directly,
+                # capped the same way every candidate's confidence is.
+                chain_confidence = MAX_CORRUPTION_CONFIDENCE
+            else:
+                chain_confidence = path_confidence(graph, path)
+                if chain_confidence is None:
+                    continue  # only a temporal-only path connects source to failure -- not a claim (spec 3.3)
 
             chain = [h.from_event_id] + path
             confidence = min(MAX_CORRUPTION_CONFIDENCE, h.confidence, chain_confidence)

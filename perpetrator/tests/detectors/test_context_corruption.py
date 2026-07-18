@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from perpetrator.models import Event, EventKind, Payload, PayloadMessage
 from perpetrator.graph.builder import build_graph
-from perpetrator.detectors.context_corruption import ContextCorruptionDetector
+from perpetrator.detectors.context_corruption import ContextCorruptionDetector, MAX_CORRUPTION_CONFIDENCE
 
 
 def _lossy_output_text() -> str:
@@ -243,3 +243,81 @@ def test_d2_candidacy_fires_via_the_real_span_in_a_mixed_lost_spans_list():
     hypotheses = ContextCorruptionDetector().detect(graph)
 
     assert hypotheses, "a mixed lost_spans list must still grant candidacy via its non-markup entry"
+
+
+# _lossy_output_text() truncated to the first 50 chars is documented (see
+# _lossy_output_text's own docstring) to yield a measured block-containment
+# fraction of exactly 0.2, so match_text's confidence formula
+# (perpetrator.extraction.text: min(0.85, 0.3 + 0.55 * fraction)) is
+# reproduced here rather than re-deriving it from the detector's output --
+# this lets the self-case tests below assert the EXACT expected confidence
+# value, not just "a hypothesis exists".
+_EXPECTED_HANDOFF_CONFIDENCE = min(0.85, 0.3 + 0.55 * 0.2)
+
+
+def test_d2_fires_when_handoff_recipient_is_itself_the_failure():
+    # The addressed-injection substrate's shape (spec 3.3/4.5, the
+    # researcher->checker handoff): the lossy handoff's recipient is ITSELF
+    # the failing event, with no further downstream hop at all.
+    # _find_downstream_failure only ever looked at STRICT descendants
+    # (nx.descendants never includes from_event_id itself), so it returned
+    # None here and D2 produced zero candidates -- invisible for 5 weeks
+    # because no Corpus v1 trace has this shape (every corruption source's
+    # recipient there has a distinct, LATER failure downstream). Must now
+    # produce a hypothesis whose confidence is the handoff's own confidence
+    # directly (capped by MAX_CORRUPTION_CONFIDENCE) -- NOT computed via
+    # path_confidence, which is structurally undefined (returns None) for
+    # the resulting single-node, zero-edge path.
+    full_output = _lossy_output_text()
+    a = _event("a", "sa", 0, out_text=full_output)
+    b = _event("b", "architect", 5, in_text=full_output[:50], parent_id="a", status="error")
+    graph = build_graph([a, b], [])
+
+    hyps = ContextCorruptionDetector().detect(graph)
+
+    assert len(hyps) == 1
+    assert hyps[0].chain == ["a", "b"]
+    assert hyps[0].confidence == min(MAX_CORRUPTION_CONFIDENCE, _EXPECTED_HANDOFF_CONFIDENCE)
+
+
+def test_d2_self_failure_at_earlier_timestamp_wins_over_later_distinct_downstream_failure():
+    # Reproduces the EXACT regression mechanism found while measuring the
+    # naive fix's radius before applying it (week2-fix-2-wordcount.json,
+    # pair ('abd9e4b3a721231b', '05a7d8f5d4eafaa9')): the recipient (b) is
+    # ITSELF a failure at an EARLIER t_start, AND a distinct genuine failure
+    # (c) exists further downstream at a LATER t_start. min(key=t_start)
+    # must pick the self-failure (b) exactly as it would have picked the
+    # earlier of two genuine descendant failures -- but the resulting
+    # single-node path (b to itself) must route through the self-case
+    # confidence formula, not path_confidence. A fix that only makes
+    # _find_downstream_failure self-inclusive WITHOUT also special-casing
+    # the confidence computation would regress here: path_confidence(graph,
+    # [b]) returns None (len(path) < 2), and the `chain_confidence is None:
+    # continue` branch would silently DROP this candidate entirely -- the
+    # second gap the naive fix's radius measurement surfaced.
+    full_output = _lossy_output_text()
+    a = _event("a", "sa", 0, out_text=full_output)
+    b = _event("b", "qa", 5, in_text=full_output[:50], parent_id="a", status="error")
+    c = _event("c", "code_fixer", 3000, parent_id="b", status="error")
+    graph = build_graph([a, b, c], [])
+
+    hyps = ContextCorruptionDetector().detect(graph)
+
+    assert len(hyps) == 1
+    assert hyps[0].chain == ["a", "b"], "must route to the self-failure (b), not the later distinct downstream failure (c)"
+    assert hyps[0].confidence == min(MAX_CORRUPTION_CONFIDENCE, _EXPECTED_HANDOFF_CONFIDENCE)
+
+
+def test_d2_multi_hop_only_case_still_uses_path_confidence_unchanged():
+    # Regression guard: when the recipient is NOT itself a failure and only
+    # a later, distinct descendant is (the OLD, only-previously-supported
+    # shape), D2 must still route confidence through path_confidence exactly
+    # as before the self-inclusive fix -- this shape must be entirely
+    # unaffected by making _find_downstream_failure self-inclusive.
+    graph = _graph_with_lossy_handoff_reaching_a_failure()
+
+    hyps = ContextCorruptionDetector().detect(graph)
+
+    assert len(hyps) == 1
+    assert hyps[0].chain == ["a", "b", "c"]
+    assert hyps[0].confidence == min(MAX_CORRUPTION_CONFIDENCE, _EXPECTED_HANDOFF_CONFIDENCE)
