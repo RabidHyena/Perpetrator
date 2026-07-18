@@ -175,6 +175,31 @@ def _graph_with_mixed_lost_spans_reaching_a_failure():
     return build_graph([a, b, c], [])
 
 
+def _graph_with_lossy_handoff_reaching_a_failure():
+    # Ordinary severe-loss shape (same fixture as
+    # test_fires_when_severe_loss_reaches_a_downstream_status_failure, factored
+    # out as a graph-returning helper): fraction_transferred=0.2, well below
+    # loss_threshold, reaching a downstream status failure. Exercises the
+    # plain candidacy path (not the lost_spans-alone OR-clause edge cases
+    # above), so evidence citing lost_content is checked against D2's most
+    # ordinary firing shape.
+    full_output = _lossy_output_text()
+    a = _event("a", "sa", 0, out_text=full_output)
+    b = _event("b", "architect", 5, in_text=full_output[:50], parent_id="a")
+    c = _event("c", "qa", 3000, status="error", parent_id="b")
+    return build_graph([a, b, c], [])
+
+
+def test_d2_evidence_cites_what_was_lost_not_only_what_was_carried():
+    graph = _graph_with_lossy_handoff_reaching_a_failure()
+
+    hypotheses = ContextCorruptionDetector().detect(graph)
+
+    assert hypotheses
+    fields = {e.field for h in hypotheses for e in h.evidence}
+    assert "lost_content" in fields, "D2 must cite the lost material it is accusing"
+
+
 def test_d2_candidacy_fires_on_lost_spans_alone_even_with_high_fraction():
     # A single lost fact out of many can carry fraction_transferred well
     # above loss_threshold (0.5) -- lost_spans must still grant candidacy,

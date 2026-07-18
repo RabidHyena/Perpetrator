@@ -156,15 +156,25 @@ class ContextCorruptionDetector:
                 f"a downstream failure (event {failure.id}, {failure_signal}-signaled) was reached "
                 "from this handoff via the causal graph."
             )
+            lost_material = "; ".join(h.loss_report.lost_fields + h.loss_report.lost_spans)
+            evidence = [
+                Evidence(event_id=h.from_event_id, quote=h.carried_content[:300], field="outputs"),
+                Evidence(event_id=failure.id, quote=f"status={failure.status} outcome={failure.outcome}", field=failure_signal),
+            ]
+            if lost_material:
+                # D2 accuses a LOSS; evidence showing only what transferred cannot
+                # substantiate that accusation (spec 3.4). This is also the exact
+                # material the --deep judge (spec 3.3) reasons over -- it compares
+                # the semantics of what was lost against what downstream failed on,
+                # so it must be carried on the hypothesis, not re-derived.
+                evidence.append(Evidence(event_id=h.from_event_id, quote=lost_material[:2000], field="lost_content"))
+
             hypotheses.append(RootCauseHypothesis(
                 chain=chain,
                 failure_type="context_corruption",
                 confidence=confidence,
                 narrative=narrative,
-                evidence=[
-                    Evidence(event_id=h.from_event_id, quote=h.carried_content[:300], field="outputs"),
-                    Evidence(event_id=failure.id, quote=f"status={failure.status} outcome={failure.outcome}", field=failure_signal),
-                ],
+                evidence=evidence,
                 detector=self.name,
             ))
         return hypotheses
