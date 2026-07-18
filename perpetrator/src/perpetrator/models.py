@@ -152,3 +152,32 @@ class RootCauseHypothesis(BaseModel):
     narrative: str
     evidence: list[Evidence] = []
     detector: str
+
+
+class JudgedCandidate(BaseModel):
+    """One corruption candidate as ranked by the --deep LLM judge (spec 3.3)."""
+
+    candidate_id: str
+    rank: int
+    semantic_relevance: float
+    reasoning: str
+
+
+class JudgeVerdict(BaseModel):
+    """The --deep judge's answer over D2's candidate set (spec 3.3/4.5).
+
+    A RANKING is the primitive, and `decisive` is the flagged special case --
+    not the other way round. D2 is a deterministic candidate generator
+    precisely because context corruption is relative/semantic. If the judge
+    cannot isolate one either, that is a real finding about the trace (the
+    corruption is semantically ambiguous), and this model must be able to
+    say so: decisive=False with an abstention_reason. Forcing rank 1 into
+    "the answer" would re-manufacture exactly the false certainty the
+    unranked corruption_candidates set (spec 4.6) exists to avoid.
+    """
+
+    ranked: list[JudgedCandidate] = []
+    decisive: bool = False
+    abstention_reason: str | None = None
+    model: str = ""
+    cached: bool = False
