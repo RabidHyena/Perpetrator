@@ -26,7 +26,7 @@ def test_analyze_terminal_output_matches_reporter_shape():
     assert result.exit_code == 0
     assert "[CANDIDATE] context_corruption" in result.output
     assert "beryllium prism" in result.output
-    assert "--deep не запускался" in result.output
+    assert "--deep not run" in result.output
 
 
 def test_analyze_json_flag_emits_valid_versioned_json():
@@ -82,8 +82,8 @@ def test_deep_flag_uses_injected_client_and_shows_reasoning(monkeypatch):
     result = runner.invoke(app, ["analyze", str(TRACE), "--deep"])
     assert result.exit_code == 0
     assert "Explains the material composition gap." in result.output
-    assert "не детерминированный факт" in result.output
-    assert "--deep не запускался" not in result.output
+    assert "not a deterministic fact" in result.output
+    assert "--deep not run" not in result.output
 
 
 def test_deep_flag_without_api_key_fails_cleanly(monkeypatch):

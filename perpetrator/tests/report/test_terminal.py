@@ -29,7 +29,7 @@ def _corruption_hypothesis() -> RootCauseHypothesis:
 
 def test_empty_result_shows_explicit_no_problems_message():
     out = render_terminal(MergeResult(loop_findings=[], corruption_candidates=[]))
-    assert "Проблем не обнаружено" in out
+    assert "No problems found" in out
 
 
 def test_loop_finding_is_tagged_deterministic():
@@ -44,7 +44,7 @@ def test_merged_loop_corruption_is_not_tagged_deterministic():
     result = MergeResult(loop_findings=[merged], corruption_candidates=[])
     out = render_terminal(result)
     assert "DETERMINISTIC" not in out
-    assert "не детерминированн" in out
+    assert "not a deterministic fact" in out
 
 
 def test_corruption_candidate_without_deep_shows_run_deep_hint():
@@ -52,7 +52,7 @@ def test_corruption_candidate_without_deep_shows_run_deep_hint():
     out = render_terminal(result, judge_verdict=None)
     assert "CANDIDATE" in out
     assert "beryllium prism" in out
-    assert "--deep не запускался" in out
+    assert "--deep not run" in out
     assert "judge rank" not in out  # no judge section at all when --deep never ran
 
 
@@ -72,8 +72,8 @@ def test_corruption_candidate_with_deep_shows_reasoning_and_caveat():
     result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
     out = render_terminal(result, judge_verdict=verdict)
     assert "Explains the material composition gap causally." in out
-    assert "не детерминированный факт" in out
-    assert "--deep не запускался" not in out
+    assert "not a deterministic fact" in out
+    assert "--deep not run" not in out
 
 
 def test_corruption_candidate_unranked_by_a_run_deep():
@@ -81,4 +81,4 @@ def test_corruption_candidate_unranked_by_a_run_deep():
     verdict = JudgeVerdict(ranked=[], decisive=False, abstention_reason="ambiguous")
     result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
     out = render_terminal(result, judge_verdict=verdict)
-    assert "не оценил этот конкретный кандидат" in out
+    assert "did not evaluate this specific candidate" in out

@@ -18,7 +18,7 @@ Corruption candidates (unranked set)
 │ handoff: eqJFQeSBVN0= -> A7q1eZKnnSo=                                                            │
 │ lost content: IV's optical path uses a beryllium prism                                           │
 │ confidence: 0.82                                                                                 │
-│ ⚠ --deep не запускался. Запусти --deep для причинного анализа.                                   │
+│ ⚠ --deep not run. Run --deep for causal analysis.                                                │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -36,7 +36,7 @@ Judge verdict for this run: decisive
 │ judge rank 1, relevance 1.00:                                                                    │
 │ The lost content explicitly states the material composition (beryllium) of a prism in the        │
 │ optical path, directly addressing the missing information that caused the completeness failure.  │
-│ ⚠ Семантическое суждение LLM-судьи, не детерминированный факт.                                   │
+│ ⚠ Semantic judgment by the LLM judge, not a deterministic fact.                                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -89,6 +89,10 @@ capture_snapshot.py --check -> MATCH
 ```
 
 Reporter never touches detectors, Extraction, Ingest, or the graph builder — it only reads an already-computed `MergeResult`/`JudgeVerdict`.
+
+## Addendum: terminal UI strings translated to English (post-README-planning)
+
+`_JUDGE_CAVEAT`, `_NO_DEEP_HINT`, `_UNRANKED_HINT`, and the empty-result message were originally hardcoded Russian (this session's own working language) — a real product gap, not a README wording issue: an English-speaking user running the actual `perp` CLI would hit this text live, not just in documentation. Fixed at the root (`terminal.py`'s four string constants translated, meaning preserved exactly), not glossed over in a doc. `capture_snapshot.py --check` stayed `MATCH` throughout, confirmed rather than assumed — the golden snapshot captures raw detector `RootCauseHypothesis` output directly from `merge_hypotheses()` and never touches `render_terminal`, so a Reporter-layer string change cannot affect it. Full suite re-ran green (223 passed/1 skipped, current baseline including CLI). This file's quoted blocks above and `reporter-killer-demo-output.txt` were both regenerated to match.
 
 ## Scope note (repeated from the plan, for anyone reading this gate doc standalone)
 

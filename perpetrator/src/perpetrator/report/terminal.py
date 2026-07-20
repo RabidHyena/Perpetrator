@@ -18,9 +18,9 @@ from perpetrator.models import JudgeVerdict, RootCauseHypothesis
 from perpetrator.redact.boundary import redact_hypotheses, redact_verdict
 from perpetrator.report.pairing import CandidateWithVerdict, pair_candidates
 
-_JUDGE_CAVEAT = "Семантическое суждение LLM-судьи, не детерминированный факт."
-_NO_DEEP_HINT = "--deep не запускался. Запусти --deep для причинного анализа."
-_UNRANKED_HINT = "--deep запускался, но не оценил этот конкретный кандидат."
+_JUDGE_CAVEAT = "Semantic judgment by the LLM judge, not a deterministic fact."
+_NO_DEEP_HINT = "--deep not run. Run --deep for causal analysis."
+_UNRANKED_HINT = "--deep ran, but did not evaluate this specific candidate."
 
 
 def _render_loop_finding(h: RootCauseHypothesis) -> Panel:
@@ -65,7 +65,7 @@ def render_terminal(merge_result: MergeResult, judge_verdict: JudgeVerdict | Non
     console = Console(record=True, width=100, file=io.StringIO())
 
     if not loop_findings and not corruption_candidates:
-        console.print("Проблем не обнаружено.")
+        console.print("No problems found.")
         return console.export_text()
 
     if loop_findings:
