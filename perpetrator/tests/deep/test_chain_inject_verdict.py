@@ -5,7 +5,7 @@ from perpetrator.adapters import apply_outcome_policy, apply_transfer_policy
 from perpetrator.adapters.chain_inject import chain_inject_outcome_policy
 from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.deep.judge import judge_candidates
-from perpetrator.deep.prompt import candidate_id
+from perpetrator.detectors.candidates import candidate_id
 from perpetrator.detectors import ContextCorruptionDetector, LoopDetector, merge_hypotheses
 from perpetrator.extraction import extract_handoffs
 from perpetrator.graph.builder import build_graph

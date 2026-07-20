@@ -1,8 +1,7 @@
 from __future__ import annotations
 
+from perpetrator.detectors.candidates import candidate_id, lost_content_of
 from perpetrator.models import RootCauseHypothesis
-
-_CANDIDATE_ID_FIELD = "lost_content"
 
 _INSTRUCTIONS = """You are analyzing a failure in a multi-agent LLM pipeline.
 
@@ -36,18 +35,6 @@ genuinely explains the failure and the others plainly do not. If several are
 equally plausible, or none clearly explains it, set "decisive": false and say
 why in "abstention_reason". Declining to name a culprit is a legitimate,
 useful answer -- an invented one is not."""
-
-
-def candidate_id(candidate: RootCauseHypothesis) -> str:
-    """Stable identifier for a candidate: the handoff's source->target event
-    pair, exactly what chain[0]/chain[1] hold for every D2 hypothesis
-    (context_corruption.py builds chain = [from] + path_from_to)."""
-    return f"{candidate.chain[0]}->{candidate.chain[1]}"
-
-
-def lost_content_of(candidate: RootCauseHypothesis) -> str:
-    """The material D2 cited as lost (Task 3.4's Evidence field)."""
-    return " ".join(e.quote for e in candidate.evidence if e.field == _CANDIDATE_ID_FIELD)
 
 
 def build_judge_prompt(candidates: list[RootCauseHypothesis], failure_description: str) -> str:

@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from perpetrator.detectors import MergeResult
 from perpetrator.models import JudgedCandidate, JudgeVerdict, RootCauseHypothesis
-from perpetrator.redact.boundary import redact_hypotheses, redact_verdict
+from perpetrator.redact.boundary import redact_hypotheses, redact_report_config, redact_verdict
 from perpetrator.report.pairing import pair_candidates
 
 REPORT_SCHEMA_VERSION = 1
@@ -58,5 +58,5 @@ def render_json(
         judge_abstention_reason=redacted_verdict.abstention_reason if redacted_verdict is not None else None,
         judge_model=redacted_verdict.model if redacted_verdict is not None else None,
         engine_version=engine_version,
-        config=config,
+        config=redact_report_config(config) if config is not None else None,
     )

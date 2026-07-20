@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from perpetrator.models import Evidence, JudgedCandidate, JudgeVerdict, RootCauseHypothesis
-from perpetrator.redact.boundary import redact_hypotheses, redact_verdict
+from perpetrator.redact.boundary import redact_hypotheses, redact_report_config, redact_verdict
 
 
 def _hypothesis_with_secret() -> RootCauseHypothesis:
@@ -71,3 +71,24 @@ def test_redact_verdict_handles_none_abstention_reason():
     verdict = JudgeVerdict(ranked=[], decisive=True, abstention_reason=None)
     redacted = redact_verdict(verdict)
     assert redacted.abstention_reason is None
+
+
+def test_report_config_metadata_is_redacted_too():
+    """The parsing metadata `perp analyze` attaches to --json output carries
+    repr()'d exceptions from Ingest. A pydantic ValidationError's repr embeds
+    the offending INPUT VALUE, so a trace field holding a credential can reach
+    the report through this path -- which bypassed the boundary entirely
+    until now, unlike every other free-text field."""
+    config = {
+        "parsing": {
+            "skipped": 1,
+            "warnings": ["span abc raised ValueError(\"token=nvapi-FAKEkeyForTestingOnly1234567890ABCxyz\")"],
+        }
+    }
+
+    redacted = redact_report_config(config)
+
+    assert "nvapi-FAKEkeyForTestingOnly1234567890ABCxyz" not in str(redacted)
+    assert "[REDACTED:" in redacted["parsing"]["warnings"][0]
+    assert redacted["parsing"]["skipped"] == 1, "non-string metadata must survive untouched"
+    assert "nvapi-" in str(config), "input must not be mutated"

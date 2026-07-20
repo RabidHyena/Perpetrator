@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from perpetrator.deep.prompt import candidate_id
+from perpetrator.detectors.candidates import candidate_id
 from perpetrator.models import JudgedCandidate, JudgeVerdict, RootCauseHypothesis
 
 

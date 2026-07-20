@@ -10,7 +10,7 @@ from __future__ import annotations
 import sys
 from importlib.metadata import version
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import typer
 
@@ -18,7 +18,6 @@ from perpetrator.adapters import apply_outcome_policy, apply_transfer_policy
 from perpetrator.adapters.chain_inject import chain_inject_outcome_policy
 from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.adapters.noob import noob_outcome_policy
-from perpetrator.deep.judge import JudgeClient, judge_candidates
 from perpetrator.detectors import ContextCorruptionDetector, LoopDetector, merge_hypotheses
 from perpetrator.extraction import extract_handoffs
 from perpetrator.graph.builder import build_graph
@@ -26,6 +25,9 @@ from perpetrator.ingest import parse_trace_file
 from perpetrator.models import Event, JudgeVerdict, RootCauseHypothesis
 from perpetrator.report.json_report import render_json
 from perpetrator.report.terminal import render_terminal
+
+if TYPE_CHECKING:  # annotations only -- see _build_judge_client's return type
+    from perpetrator.deep.judge import JudgeClient
 
 app = typer.Typer()
 
@@ -217,6 +219,11 @@ def _run_judge(
         ) from exc
     except RuntimeError as exc:
         raise typer.BadParameter(str(exc)) from exc
+
+    # Imported here, not at module level: perpetrator.deep must stay off the
+    # default analysis path entirely (spec 4.8, deep/__init__.py's invariant).
+    from perpetrator.deep.judge import judge_candidates
+
     return judge_candidates(candidates, failure_description, client, model=resolved_model)
 
 

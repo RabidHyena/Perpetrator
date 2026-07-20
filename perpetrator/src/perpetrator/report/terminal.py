@@ -12,8 +12,8 @@ import io
 from rich.console import Console
 from rich.panel import Panel
 
-from perpetrator.deep.prompt import lost_content_of
 from perpetrator.detectors import MergeResult
+from perpetrator.detectors.candidates import lost_content_of
 from perpetrator.models import JudgeVerdict, RootCauseHypothesis
 from perpetrator.redact.boundary import redact_hypotheses, redact_verdict
 from perpetrator.report.pairing import CandidateWithVerdict, pair_candidates

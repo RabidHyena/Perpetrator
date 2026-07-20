@@ -13,6 +13,28 @@ from perpetrator.models import Evidence, JudgedCandidate, JudgeVerdict, RootCaus
 from perpetrator.redact.engine import redact_text
 
 
+def redact_report_config(config: dict) -> dict:
+    """Redact every string inside the report's metadata dict.
+
+    Not a model walker like the rest of this module, because `config` is
+    free-form: `perp analyze` puts Ingest's parsing metadata there, whose
+    warnings embed repr()'d exceptions -- and a pydantic ValidationError's
+    repr contains the offending INPUT VALUE, so trace content can reach the
+    report through this field. It was the one output path that skipped the
+    boundary. Non-string values (counts, flags) pass through untouched, and
+    the input dict is never mutated."""
+    def walk(value: object) -> object:
+        if isinstance(value, str):
+            return redact_text(value)
+        if isinstance(value, dict):
+            return {k: walk(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [walk(v) for v in value]
+        return value
+
+    return {k: walk(v) for k, v in config.items()}
+
+
 def redact_evidence(evidence: Evidence) -> Evidence:
     return evidence.model_copy(update={"quote": redact_text(evidence.quote)})
 

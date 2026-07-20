@@ -5,6 +5,9 @@ path, by tests/test_cli.py::test_perp_analyze_without_deep_makes_zero_
 network_calls -- the two are complementary, not redundant: this one pins
 the invariant on the library, that one on the command."""
 import socket
+import subprocess
+import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -38,6 +41,31 @@ def test_the_default_analysis_path_makes_zero_network_calls(no_network):
     merged = merge_hypotheses(LoopDetector().detect(graph) + ContextCorruptionDetector().detect(graph))
 
     assert merged.corruption_candidates, "sanity: the pipeline really ran, it didn't no-op past the assertion"
+
+
+def test_the_default_analysis_path_never_imports_the_deep_layer():
+    """deep/__init__.py claims "nothing in this package is imported by the
+    default analysis path". Tested as the actual runtime property -- run a
+    real `perp analyze` (no --deep) in a FRESH interpreter and look at what
+    landed in sys.modules -- rather than by grepping sources: a source scan
+    both misses transitive edges and false-alarms on legitimate lazy imports
+    inside functions. A fresh interpreter is required because any earlier
+    test in this session may already have imported deep/."""
+    probe = textwrap.dedent(
+        f"""
+        import sys
+        from typer.testing import CliRunner
+        from perpetrator.cli import app
+
+        result = CliRunner().invoke(app, ["analyze", r"{TRACE}"])
+        assert result.exit_code == 0, result.output
+        print(sorted(m for m in sys.modules if m.startswith("perpetrator.deep")))
+        """
+    )
+    proc = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True)
+
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == "[]", f"deep/ was imported on the default path: {proc.stdout.strip()}"
 
 
 def test_the_judge_never_leaks_into_the_default_path(no_network):
