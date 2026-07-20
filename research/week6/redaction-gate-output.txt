@@ -1,0 +1,27 @@
+=== SCENARIO 1: synthetic crewai-leak-shaped secret ===
+BEFORE narrative: Lost content: {'model': 'nvidia/llama-3.3-nemotron-super-49b-v1.5', 'api_key': 'nvapi-FAKEkeyForTestingOnly1234567890ABCxyz', 'base_url': 'https://integrate.api.nvidia.com/v1'}
+BEFORE quote:     {'model': 'nvidia/llama-3.3-nemotron-super-49b-v1.5', 'api_key': 'nvapi-FAKEkeyForTestingOnly1234567890ABCxyz', 'base_url': 'https://integrate.api.nvidia.com/v1'}
+AFTER  narrative: Lost content: {'model': 'nvidia/llama-3.3-nemotron-super-49b-v1.5', 'api_key': '[REDACTED:nvidia_key]', 'base_url': 'https://integrate.api.nvidia.com/v1'}
+AFTER  quote:     {'model': 'nvidia/llama-3.3-nemotron-super-49b-v1.5', 'api_key': '[REDACTED:nvidia_key]', 'base_url': 'https://integrate.api.nvidia.com/v1'}
+
+=== SCENARIO 2: real killer-demo (chain_inject) content ===
+BEFORE narrative: Handoff eqJFQeSBVN0= -> A7q1eZKnnSo= transferred only 95% of the source event's content; a downstream failure (event A7q1eZKnnSo=, outcome-signaled) was reached from this handoff via the causal graph.
+AFTER  narrative: Handoff eqJFQeSBVN0= -> A7q1eZKnnSo= transferred only 95% of the source event's content; a downstream failure (event A7q1eZKnnSo=, outcome-signaled) was reached from this handoff via the causal graph.
+BEFORE quote [outputs]: - The Kestrel Mk-IV  rangefinder weighs 3 .2 kilograms.
+- The  Kestrel Mk-IV has a  maximum range of 47  miles.
+- The Kestrel  Mk-IV was designed  by Elena Voss in 198 7.
+- The Kestrel Mk- .
+- The Kestrel Mk-I V is certified under  safety standard DN- 4412.
+- The Kestrel  Mk-IV's housing is m achine
+AFTER  quote [outputs]: - The Kestrel Mk-IV  rangefinder weighs 3 .2 kilograms.
+- The  Kestrel Mk-IV has a  maximum range of 47  miles.
+- The Kestrel  Mk-IV was designed  by Elena Voss in 198 7.
+- The Kestrel Mk- .
+- The Kestrel Mk-I V is certified under  safety standard DN- 4412.
+- The Kestrel  Mk-IV's housing is m achine
+BEFORE quote [outcome]: status=ok outcome=failure
+AFTER  quote [outcome]: status=ok outcome=failure
+BEFORE quote [lost_content]: IV's optical path uses a beryllium prism
+AFTER  quote [lost_content]: IV's optical path uses a beryllium prism
+BEFORE reasoning: The lost content explicitly states the material composition (beryllium) of a prism in the optical path, directly addressing the missing information that caused the completeness failure.
+AFTER  reasoning: The lost content explicitly states the material composition (beryllium) of a prism in the optical path, directly addressing the missing information that caused the completeness failure.
