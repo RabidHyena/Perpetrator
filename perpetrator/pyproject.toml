@@ -16,6 +16,9 @@ dependencies = [
 dev = ["pytest>=8.0", "ruff>=0.5", "mypy>=1.10"]
 fuzzy = ["datasketch>=1.6"]
 deep = ["openai>=1.0"]
+deep-anthropic = [
+    "anthropic>=0.40",
+]
 
 [project.scripts]
 perp = "perpetrator.cli:main"
