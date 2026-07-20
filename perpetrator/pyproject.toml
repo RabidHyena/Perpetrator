@@ -9,12 +9,16 @@ dependencies = [
     "networkx>=3.3",
     "xxhash>=3.4",
     "rich>=13.0",
+    "typer>=0.9",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5", "mypy>=1.10"]
 fuzzy = ["datasketch>=1.6"]
 deep = ["openai>=1.0"]
+
+[project.scripts]
+perp = "perpetrator.cli:main"
 
 [build-system]
 requires = ["hatchling"]
