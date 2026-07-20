@@ -78,6 +78,10 @@ capture_snapshot.py --check -> MATCH
 
 Neither fix changed pipeline logic, report content, or test assertions — both are packaging/entry-point and console-encoding-boundary fixes, found by running the real artifact, not just its test suite.
 
+## Addendum: `--deep` is no longer NVIDIA-only
+
+Gate 2 above (and `cli-pip-install-gate-output.txt`) were captured when `_build_judge_client()` hardcoded `NvidiaJudgeClient` — accurate at the time, superseded since. `--deep` now supports `--judge-provider nvidia` (still the default) `| openai | anthropic | <custom> --judge-base-url ...`, dispatched through a generic `OpenAICompatJudgeClient` plus a separate `AnthropicJudgeClient`; the key-discipline proofs quoted above (env-only, no `--api-key` flag, structural source scan) still hold unchanged for every provider. Full gates for the provider work: `research/week6/judge-provider-gate.md`. This file's Gate 2 transcript is left as originally captured (historical record, not rewritten), same convention as `reporter-gate.md`'s own addendum after its i18n fix.
+
 ## Documented, current scope boundaries (repeated from the plan, so a future reader hitting one finds the explanation here)
 
 - **Outcome recognition**: `perp analyze` recognizes exactly the two conventions this project has built (`noob_outcome_policy`, `chain_inject_outcome_policy`), tried in that order via a first-match-wins combinator safe because the two gate on mutually exclusive `event.agent` values. A third framework's trace parses and runs D1 correctly; D2 finds no downstream failures until a matching outcome policy exists for it.
