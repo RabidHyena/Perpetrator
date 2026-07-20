@@ -1,6 +1,9 @@
 """Spec 4.8: zero network calls in the default analysis path -- a claimed
-property, tested. `perp analyze` doesn't exist yet (Reporter/CLI is Week 6+),
-so this asserts the invariant on the exact pipeline a future CLI will call."""
+property, tested. Asserts the invariant on the pipeline functions directly.
+`perp analyze` itself is covered separately, through the real CliRunner
+path, by tests/test_cli.py::test_perp_analyze_without_deep_makes_zero_
+network_calls -- the two are complementary, not redundant: this one pins
+the invariant on the library, that one on the command."""
 import socket
 from pathlib import Path
 

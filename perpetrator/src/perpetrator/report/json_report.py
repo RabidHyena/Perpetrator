@@ -2,8 +2,9 @@
 loop_findings/corruption_candidates split exactly -- a programmatic
 consumer gets the same D1-fact-vs-D2-candidate separation the terminal
 renderer shows visually. engine_version/config are accepted as optional
-metadata the future CLI plan will populate; Reporter itself has no access
-to process-level version/config state (see the plan's scope note)."""
+metadata the caller supplies; Reporter itself has no access to
+process-level version/config state, so `perp analyze` passes both in
+(see cli.py's render_json call)."""
 from __future__ import annotations
 
 from pydantic import BaseModel

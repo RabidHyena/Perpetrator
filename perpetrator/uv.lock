@@ -704,6 +704,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "networkx" },
+    { name = "openai" },
     { name = "orjson" },
     { name = "pydantic" },
     { name = "rich" },
@@ -712,9 +713,6 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-deep = [
-    { name = "openai" },
-]
 deep-anthropic = [
     { name = "anthropic" },
 ]
@@ -733,7 +731,7 @@ requires-dist = [
     { name = "datasketch", marker = "extra == 'fuzzy'", specifier = ">=1.6" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
     { name = "networkx", specifier = ">=3.3" },
-    { name = "openai", marker = "extra == 'deep'", specifier = ">=1.0" },
+    { name = "openai", specifier = ">=1.0" },
     { name = "orjson", specifier = ">=3.10" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
@@ -742,7 +740,7 @@ requires-dist = [
     { name = "typer", specifier = ">=0.9" },
     { name = "xxhash", specifier = ">=3.4" },
 ]
-provides-extras = ["dev", "fuzzy", "deep", "deep-anthropic"]
+provides-extras = ["dev", "fuzzy", "deep-anthropic"]
 
 [[package]]
 name = "pluggy"

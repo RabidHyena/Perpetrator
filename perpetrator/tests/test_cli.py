@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import builtins
 import json
+import re
 import socket
 from pathlib import Path
 
@@ -116,6 +118,47 @@ def test_judge_key_env_flag_name_never_reads_a_key_value_directly():
     source = Path(cli_module.__file__).read_text(encoding="utf-8")
     assert "--judge-key-env" in source
     assert "--judge-api-key" not in source  # no flag shaped like "give me the key"
+
+
+# --- the 4th secret-leak vector (a key passed in argv, visible in process
+# --- listings) guarded by SHAPE, not by one hardcoded spelling
+
+_SECRET_WORDS = ("key", "secret", "token", "password", "passwd", "credential", "auth")
+
+
+def _secret_shaped_flags(flags: set[str]) -> list[str]:
+    """Flags that look like they receive a credential VALUE.
+
+    The rule: a flag may reference a credential only by naming the
+    environment variable that holds it -- suffix "-env" -- never by taking
+    the value itself. That is what makes --judge-key-env legitimate while
+    --judge-key, --api-key or --judge-secret are not, without special-casing
+    any single spelling."""
+    return sorted(f for f in flags if any(w in f for w in _SECRET_WORDS) and not f.endswith("-env"))
+
+
+def _declared_flags(source: str) -> set[str]:
+    return set(re.findall(r'"(--[a-z0-9][a-z0-9-]*)"', source))
+
+
+def test_the_secret_shaped_flag_detector_actually_fires():
+    """A guard that has never been shown to catch anything is not a guard.
+    Pin the detector against synthetic offenders, so the assertion below is
+    known to mean something rather than being vacuously true."""
+    offenders = {"--api-key", "--judge-secret", "--judge-token", "--auth-token", "--password", "--judge-key"}
+    assert _secret_shaped_flags(offenders) == sorted(offenders)
+
+    legitimate = {"--judge-key-env", "--deep", "--json", "--output", "--judge-provider", "--judge-base-url"}
+    assert _secret_shaped_flags(legitimate) == []
+
+
+def test_no_cli_option_can_ever_receive_a_raw_secret_value():
+    """Stronger than asserting the absence of one spelling ("--api-key"):
+    ANY flag shaped like it takes a credential value fails this, including
+    ones nobody has thought of yet (--judge-secret, --auth-token, ...)."""
+    flags = _declared_flags(Path(cli_module.__file__).read_text(encoding="utf-8"))
+    assert "--deep" in flags, "sanity: the flag extractor really found the CLI's options"
+    assert _secret_shaped_flags(flags) == [], "a CLI flag appears to accept a secret VALUE; use a *-env flag instead"
 
 
 # --- Gate 1: perp analyze matches a direct Reporter call, byte-for-byte ---
@@ -250,3 +293,43 @@ def test_perp_analyze_without_deep_makes_zero_network_calls_regardless_of_provid
     result = runner.invoke(app, ["analyze", str(TRACE), "--judge-provider", "openai"])
     assert result.exit_code == 0
     assert "beryllium prism" in result.output
+
+
+# --- the README's quickstart must work verbatim, and a missing optional SDK
+# --- must produce a CLI error, not a traceback (research/week6/cli-gate.md
+# --- claims "clean CLI-style error, no raw traceback" -- these make it true)
+
+def test_openai_is_a_base_dependency_not_an_extra():
+    """The first --deep command in the README uses the DEFAULT provider
+    (nvidia, over the OpenAI wire protocol), so `openai` sits on the default
+    path of a documented command. Behind an extra, `pip install -e .`
+    followed by the README's own --deep line dies on ModuleNotFoundError.
+    Pinned as a test because it is a packaging decision a future edit could
+    silently undo -- not a style preference."""
+    pyproject = (Path(cli_module.__file__).resolve().parents[2] / "pyproject.toml").read_text(encoding="utf-8")
+    base = pyproject.split("[project.optional-dependencies]")[0]
+    assert "openai" in base, "openai must be a base dependency: the default --deep provider needs it"
+
+
+def test_missing_optional_provider_sdk_fails_cleanly_not_with_a_traceback(monkeypatch):
+    """anthropic is (correctly) an extra -- it is only reachable via an
+    explicit --judge-provider anthropic, never the default path. Choosing it
+    without the extra installed must name the install command, not dump a
+    ModuleNotFoundError traceback at the user."""
+    real_import = builtins.__import__
+
+    def without_anthropic(name, *args, **kwargs):
+        if name.split(".")[0] == "anthropic":
+            raise ModuleNotFoundError("No module named 'anthropic'", name="anthropic")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", without_anthropic)
+    result = runner.invoke(
+        app, ["analyze", str(TRACE), "--deep", "--judge-provider", "anthropic", "--judge-model", "claude-x"]
+    )
+
+    assert result.exit_code != 0
+    assert not isinstance(result.exception, ModuleNotFoundError), "raw traceback reached the user"
+    combined = str(result.output) + str(result.exception)
+    assert "deep-anthropic" in combined, "the error must name the extra to install"
+    assert "pip install" in combined

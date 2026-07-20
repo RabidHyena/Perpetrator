@@ -1,0 +1,55 @@
+== cloning /c/workspace/Perpetrator (local clone, no GitHub dependency) ==
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'perpetrator/pyproject.toml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'perpetrator/src/perpetrator/cli.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'perpetrator/src/perpetrator/detectors/base.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'perpetrator/src/perpetrator/report/json_report.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'perpetrator/tests/deep/test_offline_by_default.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'perpetrator/tests/test_cli.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'research/week6/judge-provider-gate.md', LF will be replaced by CRLF the next time Git touches it
+== applying uncommitted working-tree diff into the clone (pre-commit run) ==
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'perpetrator/pyproject.toml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'perpetrator/src/perpetrator/cli.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'perpetrator/src/perpetrator/detectors/base.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'perpetrator/src/perpetrator/report/json_report.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'perpetrator/tests/deep/test_offline_by_default.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'perpetrator/tests/test_cli.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'research/week6/judge-provider-gate.md', LF will be replaced by CRLF the next time Git touches it
+== vanilla venv with the ambient system Python (not perpetrator/.venv) ==
+ambient python: /c/Users/RabidHyena/AppData/Local/Microsoft/WindowsApps/python (Python 3.14.6)
+Actual environment location may have moved due to redirects, links or junctions.
+  Requested location: "C:\Users\RABIDH~1\AppData\Local\Temp\tmp.lArqzJ9ICw\venv\Scripts\python.exe"
+  Actual location:    "C:\Users\RabidHyena\AppData\Local\Temp\tmp.lArqzJ9ICw\venv\Scripts\python.exe"
+== pip install -e .  <- EXACTLY what the README says, no extras ==
+installed openai? -> yes 2.46.0
+installed anthropic? -> ModuleNotFoundError: No module named 'anthropic'
+
+== perp analyze (default path) ==
+Corruption candidates (unranked set)
+┌───────────────────────────────── [CANDIDATE] context_corruption ─────────────────────────────────┐
+│ handoff: eqJFQeSBVN0= -> A7q1eZKnnSo=                                                            │
+│ lost content: IV's optical path uses a beryllium prism                                           │
+│ confidence: 0.82                                                                                 │
+│ ⚠ --deep not run. Run --deep for causal analysis.                                                │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+== perp analyze --deep, no key set (must reach the KEY check, i.e. openai imported fine) ==
+Usage: perp analyze [OPTIONS] {trace}
+Try 'perp analyze --help' for help.
++- Error ---------------------------------------------------------------------+
+| Invalid value: NVIDIA_API_KEY is not set in the environment; --deep cannot  |
+| run                                                                         |
++-----------------------------------------------------------------------------+
+
+== perp analyze --deep --judge-provider anthropic (extra NOT installed) ==
+Usage: perp analyze [OPTIONS] {trace}
+Try 'perp analyze --help' for help.
++- Error ---------------------------------------------------------------------+
+| Invalid value: --judge-provider anthropic requires the 'anthropic' package, |
+| which is not installed. Install it with: pip install                        |
+| "perpetrator[deep-anthropic]"                                               |
++-----------------------------------------------------------------------------+
+
+== cleanup ==
+TIER 1 GATE 1a: PASSED

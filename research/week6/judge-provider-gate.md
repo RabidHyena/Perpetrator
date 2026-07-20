@@ -68,7 +68,18 @@ def test_cli_source_never_defines_an_api_key_option():
     assert "api_key" not in lowered
 ```
 
-`--judge-key-env` (not `--judge-api-key-env`) was chosen specifically so this test needs no carve-out for the new flag. One real subtlety found while making this pass: `cli.py`'s own internal parameter/dict-key names had to be `key_env`, not `api_key_env`, and constructor calls into `OpenAICompatJudgeClient`/`AnthropicJudgeClient` had to be positional rather than by keyword (`api_key_env=...`) — those classes' own constructor parameter is legitimately named `api_key_env` (a reasonable name in isolation, and that file isn't scanned by this test), but `cli.py` itself must never contain the literal substring, so it never calls them by that keyword. `test_judge_key_env_flag_name_never_reads_a_key_value_directly` pins the flag name itself.
+**Addendum (post-review): this test proved a spelling, not the property.** As originally written it only caught a flag literally named `api-key`/`api_key` — `--judge-secret` or `--auth-token` would have passed it green while introducing exactly the leak vector it claims to close. It is now backed by a shape-based guard, `test_no_cli_option_can_ever_receive_a_raw_secret_value`, which extracts every `--flag` literal declared in `cli.py` and rejects any containing `key`/`secret`/`token`/`password`/`credential`/`auth` **unless it ends in `-env`** — the rule being that a flag may name the environment variable holding a credential, never receive the credential itself. That rule is what makes `--judge-key-env` legitimate without a hardcoded exception.
+
+The guard is itself pinned against synthetic offenders (`test_the_secret_shaped_flag_detector_actually_fires`) and was mutation-checked against the real source — injecting `--judge-secret` into `cli.py`'s actual text makes it fire:
+
+```
+real cli.py offenders: []
+after injecting --judge-secret: ['--judge-secret']
+```
+
+Honest scope even so: this scans flag literals in `cli.py`. A flag assembled at runtime from a variable would evade it. It is a strong structural guard, not a proof.
+
+`--judge-key-env` (not `--judge-api-key-env`) was chosen specifically so the original substring test needs no carve-out for the new flag. One real subtlety found while making this pass: `cli.py`'s own internal parameter/dict-key names had to be `key_env`, not `api_key_env`, and constructor calls into `OpenAICompatJudgeClient`/`AnthropicJudgeClient` had to be positional rather than by keyword (`api_key_env=...`) — those classes' own constructor parameter is legitimately named `api_key_env` (a reasonable name in isolation, and that file isn't scanned by this test), but `cli.py` itself must never contain the literal substring, so it never calls them by that keyword. `test_judge_key_env_flag_name_never_reads_a_key_value_directly` pins the flag name itself.
 
 ## Gate 6: `judge_model` bug fixed
 

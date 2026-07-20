@@ -10,15 +10,19 @@ dependencies = [
     "xxhash>=3.4",
     "rich>=13.0",
     "typer>=0.9",
+    # Base, not an extra: --deep's DEFAULT provider (nvidia) speaks the
+    # OpenAI wire protocol, so this is on the default path of the README's
+    # own first --deep command. Behind an extra, `pip install -e .` followed
+    # by that documented line dies on ModuleNotFoundError.
+    "openai>=1.0",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5", "mypy>=1.10"]
 fuzzy = ["datasketch>=1.6"]
-deep = ["openai>=1.0"]
-deep-anthropic = [
-    "anthropic>=0.40",
-]
+# Anthropic is a genuinely optional second provider: unreachable without an
+# explicit --judge-provider anthropic, so it stays out of the default install.
+deep-anthropic = ["anthropic>=0.40"]
 
 [project.scripts]
 perp = "perpetrator.cli:main"

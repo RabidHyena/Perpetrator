@@ -1,7 +1,10 @@
 """perp analyze: the one command wrapping the full pipeline (spec 4.7).
-Core only -- --deep, --json, --output. No --config (calibrated thresholds
-stay internal until a real external-tuning need exists), no verbosity
-(that's Reporter's job, not a CLI flag)."""
+
+Flags: --deep (opt-in LLM judge) with its provider selection
+(--judge-provider/--judge-model/--judge-base-url/--judge-key-env), plus
+--json and --output. No --config (calibrated thresholds stay internal
+until a real external-tuning need exists), no verbosity (that's Reporter's
+job, not a CLI flag)."""
 from __future__ import annotations
 
 import sys
@@ -31,6 +34,11 @@ _OPENAI_PRESET = {
     "model": "gpt-4o",
     "key_env": "OPENAI_API_KEY",
 }
+
+# Provider SDKs that are NOT installed by default, mapped to the extra that
+# supplies them. `openai` is deliberately absent: it is a base dependency
+# (the default provider needs it), so it can never be the missing one.
+_SDK_EXTRA = {"anthropic": "deep-anthropic"}
 
 
 @app.callback()
@@ -185,15 +193,28 @@ def _run_judge(
     failure_description = _generic_failure_description(candidates)
     try:
         client, resolved_model = _build_judge_client(provider, base_url, model, key_env)
+    except ModuleNotFoundError as exc:
+        # Each client lazy-imports its own SDK inside __init__, so a provider
+        # whose package isn't installed surfaces here and nowhere else. One
+        # chokepoint rather than a try/except per branch.
+        missing = exc.name or "the provider's SDK"
+        extra = _SDK_EXTRA.get(missing)
+        install = f'pip install "perpetrator[{extra}]"' if extra else f"pip install {missing}"
+        raise typer.BadParameter(
+            f"--judge-provider {provider} requires the '{missing}' package, which is not installed. "
+            f"Install it with: {install}"
+        ) from exc
     except RuntimeError as exc:
         raise typer.BadParameter(str(exc)) from exc
     return judge_candidates(candidates, failure_description, client, model=resolved_model)
 
 
 def main() -> None:
-    # Report text can contain non-ASCII (Cyrillic caveats, the warning
-    # glyph U+26A0). Real Windows terminals can default stdout to a
-    # narrow codepage (e.g. cp1251) that can't encode either -- reproduced
+    # Report text contains non-ASCII: the caveat lines are prefixed with the
+    # warning glyph U+26A0. (Report strings were Cyrillic when this was first
+    # hit; 5797c33 translated them, but the glyph alone still triggers it.)
+    # Real Windows terminals can default stdout to a narrow codepage
+    # (e.g. cp1251) that can't encode it -- reproduced
     # directly via the installed `perp` executable, not hypothetical.
     # CliRunner-based tests never hit this (they capture through an
     # in-memory buffer, not a real console), so this must be fixed here,

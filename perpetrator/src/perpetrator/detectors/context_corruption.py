@@ -72,8 +72,9 @@ class ContextCorruptionDetector:
     it returns. Precise causal attribution among candidates requires
     semantic judgment (what was actually addressed to the recipient, and
     whether its loss mattered to the failure), which is out of scope for
-    this deterministic layer and left to a future --deep LLM-judge feature
-    (spec 3.3).
+    this deterministic layer and left to the opt-in --deep LLM judge
+    (spec 3.3, perpetrator/deep/). D2 never reaches into it -- the judge
+    consumes D2's output, not the other way round.
 
     The lost_fields/lost_spans exemption from loss_threshold is deliberate:
     a single lost fact is significant because it was lost, not because of
