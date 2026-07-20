@@ -119,6 +119,10 @@ Detectors run deterministically; the optional `--deep` judge sits between detect
 
 ---
 
+Debt that was measured and consciously left open — unwired APIs, fields with no producer, tests weaker than their names suggest — is written down in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) rather than left for a reader to discover.
+
+---
+
 ## Built the hard way
 
 Three real bugs in shared detector logic were found and fixed while building this, not smoothed over: two encoding-symmetry bugs in the content matcher (`38d6588`, `8dfef5b`) and a blind spot in corruption detection for the case where a handoff's recipient is itself the failure (`92edc1d`). All three were dormant for weeks — the test corpus never happened to exercise that code path — and all three were caught by the project's own golden-snapshot regression discipline before they shipped, not found in production. Full history in `PERPETRATOR_SPEC.md`'s changelog.
