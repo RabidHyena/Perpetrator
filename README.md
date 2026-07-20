@@ -51,6 +51,7 @@ Corruption candidates (unranked set)
 For the causal explanation above (the LLM judge, opt-in — never runs by default, never touches the network unless asked):
 
 ```bash
+# nvidia is the default provider (see below for openai/anthropic/custom)
 export NVIDIA_API_KEY=your-key-here
 perp analyze path/to/trace.json --deep
 ```
