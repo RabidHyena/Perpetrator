@@ -26,6 +26,12 @@ from perpetrator.report.terminal import render_terminal
 
 app = typer.Typer()
 
+_OPENAI_PRESET = {
+    "base_url": "https://api.openai.com/v1",
+    "model": "gpt-4o",
+    "key_env": "OPENAI_API_KEY",
+}
+
 
 @app.callback()
 def _callback() -> None:
@@ -54,8 +60,17 @@ def _engine_version() -> str:
 @app.command()
 def analyze(
     trace: Path = typer.Argument(..., exists=True, readable=True, help="Path to a trace JSON file"),
-    deep: bool = typer.Option(
-        False, "--deep", help="Run the --deep LLM judge (requires NVIDIA_API_KEY in the environment)"
+    deep: bool = typer.Option(False, "--deep", help="Run the --deep LLM judge"),
+    judge_provider: str = typer.Option(
+        "nvidia", "--judge-provider",
+        help="nvidia (default, validated) | openai | anthropic | any name + --judge-base-url for a custom OpenAI-compatible endpoint",
+    ),
+    judge_model: str | None = typer.Option(None, "--judge-model", help="Override the provider's default model"),
+    judge_base_url: str | None = typer.Option(
+        None, "--judge-base-url", help="OpenAI-compatible endpoint URL, for a custom provider (e.g. local vLLM/Ollama)"
+    ),
+    judge_key_env: str | None = typer.Option(
+        None, "--judge-key-env", help="Env var holding the API key (required for a custom --judge-base-url)"
     ),
     json_output: bool = typer.Option(
         False, "--json", help="Emit the machine-readable JSON report instead of the terminal report"
@@ -73,7 +88,9 @@ def analyze(
 
     judge_verdict: JudgeVerdict | None = None
     if deep and merged.corruption_candidates:
-        judge_verdict = _run_judge(merged.corruption_candidates)
+        judge_verdict = _run_judge(
+            merged.corruption_candidates, judge_provider, judge_base_url, judge_model, judge_key_env,
+        )
 
     if json_output:
         report = render_json(
@@ -92,12 +109,49 @@ def analyze(
         typer.echo(text)
 
 
-def _build_judge_client() -> JudgeClient:
-    from perpetrator.deep.nvidia import NvidiaJudgeClient  # lazy: mirrors NvidiaJudgeClient's
-    # own lazy openai import, keeps the default (non---deep) analysis path
-    # free of an HTTP stack import (spec 4.8).
+def _build_judge_client(
+    provider: str, base_url: str | None, model: str | None, key_env: str | None,
+) -> tuple[JudgeClient, str]:
+    """Resolves a --judge-provider choice into a concrete client + the model
+    name actually used. Imports are lazy per-branch (mirrors each client
+    module's own lazy SDK import), so choosing one provider never pulls in
+    another provider's HTTP stack, and the default (non---deep) analysis
+    path never imports any of them (spec 4.8). Constructor calls below are
+    positional on purpose -- this module's own keyword-argument names stay
+    "key_env" throughout (an env var NAME, never a key value), never the
+    other, key-value-shaped identifier some client constructors use, so
+    the 4th-secret-leak-vector structural test stays meaningful without a
+    growing list of carve-outs."""
+    if provider == "nvidia":
+        from perpetrator.deep.nvidia import DEFAULT_MODEL, NvidiaJudgeClient
 
-    return NvidiaJudgeClient()
+        resolved_model = model or DEFAULT_MODEL
+        return NvidiaJudgeClient(model=resolved_model), resolved_model
+
+    if provider == "anthropic":
+        if not model:
+            raise typer.BadParameter(
+                "--judge-model is required for --judge-provider anthropic (no validated default)"
+            )
+        from perpetrator.deep.anthropic import AnthropicJudgeClient
+
+        return AnthropicJudgeClient(model, key_env or "ANTHROPIC_API_KEY"), model
+
+    preset = _OPENAI_PRESET if provider == "openai" else {}
+    resolved_base_url = base_url or preset.get("base_url")
+    resolved_model = model or preset.get("model")
+    resolved_env = key_env or preset.get("key_env")
+    if not resolved_base_url:
+        raise typer.BadParameter(
+            f"unknown --judge-provider '{provider}' -- pass --judge-base-url for a custom OpenAI-compatible endpoint"
+        )
+    if not resolved_env:
+        raise typer.BadParameter("--judge-key-env is required when using a custom --judge-base-url")
+
+    from perpetrator.deep.openai_compat import OpenAICompatJudgeClient
+
+    client = OpenAICompatJudgeClient(resolved_base_url, resolved_model, resolved_env)
+    return client, resolved_model
 
 
 def _generic_failure_description(candidates: list[RootCauseHypothesis]) -> str:
@@ -121,13 +175,19 @@ def _generic_failure_description(candidates: list[RootCauseHypothesis]) -> str:
     return f"Event {failure_id} reached a failure state."
 
 
-def _run_judge(candidates: list[RootCauseHypothesis]) -> JudgeVerdict:
+def _run_judge(
+    candidates: list[RootCauseHypothesis],
+    provider: str,
+    base_url: str | None,
+    model: str | None,
+    key_env: str | None,
+) -> JudgeVerdict:
     failure_description = _generic_failure_description(candidates)
     try:
-        client = _build_judge_client()
+        client, resolved_model = _build_judge_client(provider, base_url, model, key_env)
     except RuntimeError as exc:
         raise typer.BadParameter(str(exc)) from exc
-    return judge_candidates(candidates, failure_description, client)
+    return judge_candidates(candidates, failure_description, client, model=resolved_model)
 
 
 def main() -> None:
