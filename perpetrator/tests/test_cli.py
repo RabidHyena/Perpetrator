@@ -152,6 +152,72 @@ def test_the_secret_shaped_flag_detector_actually_fires():
     assert _secret_shaped_flags(legitimate) == []
 
 
+# --- flag/provider combinations: an incompatible pair must produce an
+# --- EXPLICIT error naming the right thing, never silence and never a
+# --- different variable than the one the user actually named
+
+def test_nvidia_honours_judge_key_env_instead_of_silently_using_its_own(monkeypatch):
+    """Every other provider path honours --judge-key-env; nvidia used to
+    ignore it and then report that NVIDIA_API_KEY was missing -- naming a
+    variable the user never mentioned. Worse than a no-op: actively
+    misleading."""
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    monkeypatch.delenv("MY_OTHER_KEY", raising=False)
+
+    with pytest.raises(RuntimeError) as exc:
+        cli_module._build_judge_client("nvidia", None, None, "MY_OTHER_KEY")
+    assert "MY_OTHER_KEY" in str(exc.value), "the error must name the env var the user asked for"
+    assert "NVIDIA_API_KEY" not in str(exc.value)
+
+    monkeypatch.setenv("MY_OTHER_KEY", "present")
+    client, _ = cli_module._build_judge_client("nvidia", None, None, "MY_OTHER_KEY")
+    assert client.model  # built successfully off the caller's env var
+
+
+def test_nvidia_still_defaults_to_its_own_key_env_when_none_is_given(monkeypatch):
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    with pytest.raises(RuntimeError) as exc:
+        cli_module._build_judge_client("nvidia", None, None, None)
+    assert "NVIDIA_API_KEY" in str(exc.value)
+
+
+def test_anthropic_rejects_judge_base_url_instead_of_ignoring_it():
+    """The Anthropic SDK is not OpenAI-wire-compatible and takes no base_url
+    here, so accepting the flag silently would let a user believe they were
+    talking to their proxy while every request went to api.anthropic.com."""
+    result = runner.invoke(
+        app, ["analyze", str(TRACE), "--deep", "--judge-provider", "anthropic",
+              "--judge-model", "claude-x", "--judge-base-url", "https://my-proxy.example/v1"],
+    )
+    assert result.exit_code != 0
+    combined = str(result.output) + str(result.exception)
+    assert "judge-base-url" in combined
+    assert "anthropic" in combined
+
+
+def test_custom_provider_requires_an_explicit_judge_model(monkeypatch):
+    """anthropic already refused to invent a model; the custom path did not,
+    and passed model=None down into the request instead."""
+    monkeypatch.setenv("MY_KEY", "present")
+    result = runner.invoke(
+        app, ["analyze", str(TRACE), "--deep", "--judge-provider", "my-local-vllm",
+              "--judge-base-url", "http://localhost:8000/v1", "--judge-key-env", "MY_KEY"],
+    )
+    assert result.exit_code != 0
+    assert "judge-model" in str(result.output) + str(result.exception)
+
+
+def test_custom_base_url_without_key_env_names_the_missing_flag(monkeypatch):
+    """Previously untested branch: the existing test passed neither flag, so
+    it always failed on the base-url check and never reached this one."""
+    result = runner.invoke(
+        app, ["analyze", str(TRACE), "--deep", "--judge-provider", "my-local-vllm",
+              "--judge-base-url", "http://localhost:8000/v1", "--judge-model", "some-model"],
+    )
+    assert result.exit_code != 0
+    assert "judge-key-env" in str(result.output) + str(result.exception)
+
+
 def test_no_cli_option_can_ever_receive_a_raw_secret_value():
     """Stronger than asserting the absence of one spelling ("--api-key"):
     ANY flag shaped like it takes a credential value fails this, including

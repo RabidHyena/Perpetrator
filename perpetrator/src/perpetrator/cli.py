@@ -131,35 +131,46 @@ def _build_judge_client(
     the 4th-secret-leak-vector structural test stays meaningful without a
     growing list of carve-outs."""
     if provider == "nvidia":
-        from perpetrator.deep.nvidia import DEFAULT_MODEL, NvidiaJudgeClient
+        from perpetrator.deep.nvidia import DEFAULT_KEY_ENV, DEFAULT_MODEL, NvidiaJudgeClient
 
-        resolved_model = model or DEFAULT_MODEL
-        return NvidiaJudgeClient(model=resolved_model), resolved_model
+        nvidia_model = model or DEFAULT_MODEL
+        return NvidiaJudgeClient(nvidia_model, key_env or DEFAULT_KEY_ENV), nvidia_model
 
     if provider == "anthropic":
         if not model:
             raise typer.BadParameter(
                 "--judge-model is required for --judge-provider anthropic (no validated default)"
             )
+        if base_url:
+            # Silently ignoring it would let a user believe their proxy was
+            # in use while every request went to api.anthropic.com.
+            raise typer.BadParameter(
+                "--judge-base-url is not supported with --judge-provider anthropic: the Anthropic API is not "
+                "OpenAI-wire-compatible. For a proxy, use --judge-provider <name> --judge-base-url <url> instead."
+            )
         from perpetrator.deep.anthropic import AnthropicJudgeClient
 
         return AnthropicJudgeClient(model, key_env or "ANTHROPIC_API_KEY"), model
 
     preset = _OPENAI_PRESET if provider == "openai" else {}
-    resolved_base_url = base_url or preset.get("base_url")
-    resolved_model = model or preset.get("model")
-    resolved_env = key_env or preset.get("key_env")
-    if not resolved_base_url:
+    custom_base_url = base_url or preset.get("base_url")
+    custom_model = model or preset.get("model")
+    custom_env = key_env or preset.get("key_env")
+    if not custom_base_url:
         raise typer.BadParameter(
             f"unknown --judge-provider '{provider}' -- pass --judge-base-url for a custom OpenAI-compatible endpoint"
         )
-    if not resolved_env:
+    if not custom_env:
         raise typer.BadParameter("--judge-key-env is required when using a custom --judge-base-url")
+    if not custom_model:
+        # Same rule the anthropic branch already enforced: never invent a
+        # model for a provider nothing has been validated against. Without
+        # this, model=None went out over the wire.
+        raise typer.BadParameter("--judge-model is required when using a custom --judge-base-url")
 
     from perpetrator.deep.openai_compat import OpenAICompatJudgeClient
 
-    client = OpenAICompatJudgeClient(resolved_base_url, resolved_model, resolved_env)
-    return client, resolved_model
+    return OpenAICompatJudgeClient(custom_base_url, custom_model, custom_env), custom_model
 
 
 def _generic_failure_description(candidates: list[RootCauseHypothesis]) -> str:
