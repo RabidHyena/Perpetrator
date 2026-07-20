@@ -50,3 +50,45 @@ def test_analyze_output_flag_writes_to_file_not_stdout(tmp_path):
 def test_analyze_missing_trace_file_fails_cleanly():
     result = runner.invoke(app, ["analyze", "/no/such/trace.json"])
     assert result.exit_code != 0
+
+
+import perpetrator.cli as cli_module
+
+
+class _RecordedClient:
+    def __init__(self, raw: str) -> None:
+        self.raw = raw
+
+    def complete(self, prompt: str) -> str:
+        return self.raw
+
+
+def test_deep_flag_uses_injected_client_and_shows_reasoning(monkeypatch):
+    fixture_raw = (
+        '{"ranked": [{"candidate_id": "eqJFQeSBVN0=->A7q1eZKnnSo=", "rank": 1, '
+        '"semantic_relevance": 1.0, "reasoning": "Explains the material composition gap."}], '
+        '"decisive": true, "abstention_reason": null}'
+    )
+    monkeypatch.setattr(cli_module, "_build_judge_client", lambda: _RecordedClient(fixture_raw))
+    result = runner.invoke(app, ["analyze", str(TRACE), "--deep"])
+    assert result.exit_code == 0
+    assert "Explains the material composition gap." in result.output
+    assert "не детерминированный факт" in result.output
+    assert "--deep не запускался" not in result.output
+
+
+def test_deep_flag_without_api_key_fails_cleanly(monkeypatch):
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    result = runner.invoke(app, ["analyze", str(TRACE), "--deep"])
+    assert result.exit_code != 0
+    assert "NVIDIA_API_KEY" in str(result.output) + str(result.exception)
+
+
+def test_cli_source_never_defines_an_api_key_option():
+    # Structural proof, same technique as
+    # tests/deep/test_offline_by_default.py::test_the_judge_never_leaks_into_the_default_path:
+    # read the actual source, not behavior, so a future edit can't
+    # accidentally reintroduce the 4th secret-leak vector.
+    source = Path(cli_module.__file__).read_text(encoding="utf-8")
+    assert "api-key" not in source.lower()
+    assert "api_key" not in source.lower().replace("nvidia_api_key", "")

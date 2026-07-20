@@ -15,11 +15,12 @@ from perpetrator.adapters import apply_outcome_policy, apply_transfer_policy
 from perpetrator.adapters.chain_inject import chain_inject_outcome_policy
 from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.adapters.noob import noob_outcome_policy
+from perpetrator.deep.judge import JudgeClient, judge_candidates
 from perpetrator.detectors import ContextCorruptionDetector, LoopDetector, merge_hypotheses
 from perpetrator.extraction import extract_handoffs
 from perpetrator.graph.builder import build_graph
 from perpetrator.ingest import parse_trace_file
-from perpetrator.models import Event, JudgeVerdict
+from perpetrator.models import Event, JudgeVerdict, RootCauseHypothesis
 from perpetrator.report.json_report import render_json
 from perpetrator.report.terminal import render_terminal
 
@@ -91,8 +92,42 @@ def analyze(
         typer.echo(text)
 
 
-def _run_judge(candidates):  # placeholder body, Task 3 replaces it
-    raise NotImplementedError("Task 3")
+def _build_judge_client() -> JudgeClient:
+    from perpetrator.deep.nvidia import NvidiaJudgeClient  # lazy: mirrors NvidiaJudgeClient's
+    # own lazy openai import, keeps the default (non---deep) analysis path
+    # free of an HTTP stack import (spec 4.8).
+
+    return NvidiaJudgeClient()
+
+
+def _generic_failure_description(candidates: list[RootCauseHypothesis]) -> str:
+    """The only failure-description source generically available for an
+    arbitrary trace: D2 always attaches a status/outcome Evidence entry to
+    the failure event each candidate reaches (context_corruption.py).
+    Thinner than a bespoke checker's free-text explanation, but honest --
+    it's the only thing every D2 candidate carries, on any trace."""
+    failure_ids = {c.chain[-1] for c in candidates}
+    if len(failure_ids) > 1:
+        raise typer.BadParameter(
+            f"--deep currently supports one shared downstream failure per run; "
+            f"found {len(failure_ids)} distinct failures among the corruption candidates. "
+            "This trace shape is untested -- rerun without --deep."
+        )
+    failure_id = next(iter(failure_ids))
+    for c in candidates:
+        for e in c.evidence:
+            if e.event_id == failure_id and e.field in ("status", "outcome"):
+                return e.quote
+    return f"Event {failure_id} reached a failure state."
+
+
+def _run_judge(candidates: list[RootCauseHypothesis]) -> JudgeVerdict:
+    failure_description = _generic_failure_description(candidates)
+    try:
+        client = _build_judge_client()
+    except RuntimeError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    return judge_candidates(candidates, failure_description, client)
 
 
 def main() -> None:
