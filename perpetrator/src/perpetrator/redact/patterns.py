@@ -59,3 +59,47 @@ def find_high_entropy_tokens(text: str) -> list[tuple[int, int]]:
         if _looks_like_secret_token(m.group(0)):
             spans.append((m.start(), m.end()))
     return spans
+
+
+# --- PII patterns: high-confidence regex only. No name detection (would
+# strip legitimate facts like "Elena Voss"). No URL/path/project-name
+# handling (unbounded scope, explicitly out per spec 5.1). ---
+
+_OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
+
+# Measured on Corpus v1 (research/week6/pii-pattern-corpus-scan-output.txt):
+# two systematic false-positive classes, narrowed in response to what was
+# actually observed, not guessed ahead of data.
+#
+# email: Payload.flat_text() concatenates message content as-is, including
+# still-JSON-escaped source code (is_json content not decoded at this
+# layer -- that decoding is Extraction's job, e.g. structured.py). Escaped
+# newlines ("\n\n") appear as literal backslash-n *characters*, so
+# "...FastAPI()\n\n@app.post(..." leaves a bare "n" immediately before "@"
+# (the tail of the second \n escape), and "n@app.post" reads as a
+# local@domain shape. A negative lookbehind rejecting local-parts that
+# start immediately after a literal backslash removes this whole class
+# without touching genuine emails (which are never preceded by a lone `\`).
+#
+# ipv4: "0.0.0.0" (the universal bind-all address, from uvicorn/FastAPI
+# startup boilerplate -- host="0.0.0.0") and 192.0.2.1 (IANA's TEST-NET-1,
+# RFC 5737 -- reserved specifically so it's never a real host, used here in
+# example API-docs JSON) are both syntactically valid IPv4 shapes but carry
+# no real host information. Excluded by address/range, not just the one
+# observed instance, since the reasoning ("never a real host") applies to
+# the whole 0.0.0.0 address and the whole 192.0.2.0/24 block alike. The
+# other two RFC 5737 ranges (198.51.100.0/24, 203.0.113.0/24) were NOT
+# observed in this corpus and are deliberately left unexcluded -- narrow in
+# response to data, not ahead of it.
+_IPV4_SAFE_PREFIX = r"(?!0\.0\.0\.0\b)(?!192\.0\.2\.)"
+
+PII_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("email", re.compile(r"(?<!\\)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
+    ("ipv4", re.compile(rf"\b{_IPV4_SAFE_PREFIX}(?:{_OCTET}\.){{3}}{_OCTET}\b")),
+    (
+        "phone",
+        re.compile(
+            r"(?<!\d)(?:\+?\d{1,2}[-.\s])?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}(?!\d)"
+        ),
+    ),
+]

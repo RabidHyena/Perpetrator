@@ -1,0 +1,50 @@
+
+=== week2-fix-1-bookmarks.json (31 events) ===
+
+=== week2-fix-2-wordcount.json (34 events) ===
+
+=== week2-fix-3-todo-inject.json (25 events) ===
+
+=== week2-fix-4-wordcount-inject.json (49 events) ===
+
+=== week2-run-1-todo.json (25 events) ===
+
+=== week2-run-10-jobqueue.json (64 events) ===
+
+=== week2-run-2-bookmarks.json (47 events) ===
+
+=== week2-run-3-wordcount.json (48 events) ===
+
+=== week2-run-4-tictactoe.json (6 events) ===
+
+=== week2-run-5-mdsite.json (42 events) ===
+
+=== week2-run-6-urlshort.json (51 events) ===
+
+=== week2-run-7-kanban.json (47 events) ===
+
+=== week2-run-8-expense.json (58 events) ===
+
+=== week2-run-9-recipe.json (28 events) ===
+
+=== langgraph_chain_inject_live_trace.json (4 events) ===
+
+=== Summary (after narrowing, see patterns.py's comment block for reasoning) ===
+email: 0 matches, 0 false positives (first pass: 5 traces produced ~90 matches,
+  all "n@app.post"-shaped decorator artifacts from still-JSON-escaped source
+  code -- see patterns.py comment; narrowed via (?<!\\) lookbehind, re-run
+  produced 0 matches on all 15 files)
+ipv4: 0 matches, 0 false positives (first pass: 3 traces produced ~60 matches,
+  all either "0.0.0.0" bind-all boilerplate or "192.0.2.1" RFC 5737
+  TEST-NET-1 doc-example addresses; narrowed via negative lookahead, re-run
+  produced 0 matches on all 15 files)
+phone: 0 matches, 0 false positives (both passes)
+
+Zero matches across all 3 patterns on the real corpus is itself the honest
+result, not a tuning artifact: Corpus v1 is synthetic AI-generated dev-tool
+traces (bookmark manager, todo list, URL shortener, etc.) that never
+contained real email/IP/phone content to begin with -- the only matches
+found in either pass were code-shaped false positives, now excluded. This
+does not demonstrate recall on real PII; it demonstrates these patterns do
+not fire on ordinary code content, which is the false-positive half of the
+precision/recall tradeoff the acceptance gate (Task 5) is scoped to check.
