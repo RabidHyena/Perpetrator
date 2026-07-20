@@ -38,8 +38,10 @@ def test_the_default_analysis_path_makes_zero_network_calls(no_network):
 
 
 def test_the_judge_never_leaks_into_the_default_path(no_network):
+    import perpetrator.deep.anthropic  # noqa: F401
     import perpetrator.deep.judge  # noqa: F401
     import perpetrator.deep.nvidia  # noqa: F401
+    import perpetrator.deep.openai_compat  # noqa: F401
     import perpetrator.detectors.context_corruption as d2
 
     source = Path(d2.__file__).read_text(encoding="utf-8")

@@ -242,3 +242,11 @@ def test_judge_anthropic_provider_requires_explicit_model():
     result = runner.invoke(app, ["analyze", str(TRACE), "--deep", "--judge-provider", "anthropic"])
     assert result.exit_code != 0
     assert "judge-model" in str(result.output) + str(result.exception)
+
+
+def test_perp_analyze_without_deep_makes_zero_network_calls_regardless_of_provider_flag(no_network):
+    # --judge-provider is parsed even when --deep is absent; no client must
+    # ever be constructed unless --deep is actually passed.
+    result = runner.invoke(app, ["analyze", str(TRACE), "--judge-provider", "openai"])
+    assert result.exit_code == 0
+    assert "beryllium prism" in result.output

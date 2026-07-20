@@ -55,7 +55,11 @@ export NVIDIA_API_KEY=your-key-here
 perp analyze path/to/trace.json --deep
 ```
 
-The key comes from the environment only — there is no `--api-key` flag, on purpose. `--json` and `--output <file>` are also available for machine-readable / file output.
+`--deep`'s interface is provider-agnostic: `--judge-provider nvidia` (default) | `openai` | `anthropic` | any name plus `--judge-base-url` for a custom OpenAI-compatible endpoint (local vLLM, Ollama, Groq, Together, ...). The key always comes from the environment, never a flag — `--judge-key-env` names *which* env var to read, never the key itself; there is no `--api-key`-shaped flag, on purpose.
+
+**A scoped claim, not a hedge:** the judge's causal-reasoning quality is validated on exactly one model — NVIDIA's nemotron, the default, via a differential test against a known ground truth ([`research/week5/deep-judge-gate.md`](research/week5/deep-judge-gate.md)). The provider-agnostic interface is a structural fact, proven with a mocked client — not a claim that another provider's judgment is equally good. That is currently unmeasured; picking a different provider means picking that up as an open question, not a settled one.
+
+`--json` and `--output <file>` are also available for machine-readable / file output.
 
 ---
 
