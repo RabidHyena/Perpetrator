@@ -7,6 +7,8 @@ this split is spec 4.6's finding restated at the presentation layer, not a
 formatting choice."""
 from __future__ import annotations
 
+import io
+
 from rich.console import Console
 from rich.panel import Panel
 
@@ -55,7 +57,12 @@ def render_terminal(merge_result: MergeResult, judge_verdict: JudgeVerdict | Non
     corruption_candidates = redact_hypotheses(merge_result.corruption_candidates)
     redacted_verdict = redact_verdict(judge_verdict) if judge_verdict is not None else None
 
-    console = Console(record=True, width=100)
+    # file=io.StringIO(): render_terminal is a pure function, it must never
+    # write to a real, live console (which on legacy Windows terminals can
+    # fail to encode characters like the caveat's warning glyph, U+26A0,
+    # depending on the active codepage). record=True + export_text() below
+    # is the only output path.
+    console = Console(record=True, width=100, file=io.StringIO())
 
     if not loop_findings and not corruption_candidates:
         console.print("Проблем не обнаружено.")
