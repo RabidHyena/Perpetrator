@@ -9,7 +9,7 @@ class AnthropicJudgeClient:
     separate implementation of the same complete(prompt) -> str interface,
     not a preset of OpenAICompatJudgeClient. No default model: this
     project has not differential-tested any Anthropic model as a judge
-    (only nvidia's nemotron, research/week5/deep-judge-gate.md), so the
+    (only nvidia's nemotron), so the
     caller must name one explicitly rather than this class implying a
     validated choice.
 

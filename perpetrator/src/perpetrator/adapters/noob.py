@@ -12,8 +12,8 @@ def noob_outcome_policy(event: Event) -> Literal["success", "failure"] | None:
     mechanism, and not imported by perpetrator.ingest or any detector.
 
     This marker is NOT read from QA's own LLM-generated JSON verdict (that
-    would repeat Extraction's Week 3 fragile-JSON lesson, research/week3/
-    extraction-baseline.md's one false negative). It matches
+    would repeat Extraction's Week 3 fragile-JSON lesson and its one false
+    negative). It matches
     INTERPRET_SYSTEM_PROMPT, a hardcoded, non-interpolated string constant
     tester.py itself sends (Project NoOB/src/project_noob/agents/tester.py:
     66-82) -- verified at tester.py:315-330 that this exact prompt is sent

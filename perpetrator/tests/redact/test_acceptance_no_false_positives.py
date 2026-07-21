@@ -27,9 +27,9 @@ from perpetrator.graph.builder import build_graph
 from perpetrator.ingest import parse_trace_file
 from perpetrator.redact.boundary import redact_hypotheses, redact_verdict
 
-ROOT = Path(__file__).resolve().parents[3]
-TRACE = ROOT / "research" / "week5" / "langgraph_chain_inject_live_trace.json"
-FIXTURE = ROOT / "research" / "week5" / "fixtures" / "chain_inject_verdict.json"
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+TRACE = FIXTURES / "langgraph_chain_inject_live_trace.json"
+FIXTURE = FIXTURES / "chain_inject_verdict.json"
 
 
 class _RecordedClient:

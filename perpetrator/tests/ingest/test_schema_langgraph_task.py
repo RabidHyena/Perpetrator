@@ -3,8 +3,8 @@ from pathlib import Path
 from perpetrator.ingest import parse_trace_file
 from perpetrator.ingest.schema_langgraph_task import build_event, derive_agent, detect
 
-CHAIN_INJECT_TRACE = Path(__file__).parent.parent.parent.parent / "research" / "week5" / "langgraph_chain_inject_trace.json"
-COMMAND_PROBE_TRACE = Path(__file__).parent.parent.parent.parent / "research" / "week5" / "langgraph_command_trace.json"
+CHAIN_INJECT_TRACE = Path(__file__).parent.parent / "fixtures" / "langgraph_chain_inject_trace.json"
+COMMAND_PROBE_TRACE = Path(__file__).parent.parent / "fixtures" / "langgraph_command_trace.json"
 
 
 def _span(name, attrs, span_id="s1", parent_id=None, start="1000000000", end="2000000000"):

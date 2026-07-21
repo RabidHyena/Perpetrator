@@ -7,8 +7,8 @@ from perpetrator.models import Event
 
 
 def chain_inject_outcome_policy(event: Event) -> Literal["success", "failure"] | None:
-    """Substrate-specific adapter for research/week5/langgraph_chain_inject_live.py
-    (spec 3.6's addressed-injection judge substrate) -- NOT a generic
+    """Substrate-specific adapter for the spec 3.6 addressed-injection judge
+    substrate -- NOT a generic
     mechanism, mirrors perpetrator.adapters.noob.noob_outcome_policy's
     pattern exactly: gate on a fixed, code-emitted marker string, never on
     interpreted LLM content.

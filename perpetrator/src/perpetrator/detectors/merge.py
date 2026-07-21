@@ -86,8 +86,7 @@ def merge_hypotheses(
     synthetic mixed-group test; see test_merge.py). Specificity of
     failure_type and root-of-chain proximity to trace start (spec 4.6's
     other two loop_findings tie-breakers) are NOT implemented -- this is
-    TRACKED DEBT, not a closed design decision (see
-    research/week4/merge-tiebreakers-debt.md): Corpus v1 never produces two
+    TRACKED DEBT, not a closed design decision: Corpus v1 never produces two
     same-confidence loop_findings simultaneously, so there's nothing to
     validate a tie-breaker against yet. Revisit when Corpus v2 (Week 5,
     30+ traces) can produce a real tie."""

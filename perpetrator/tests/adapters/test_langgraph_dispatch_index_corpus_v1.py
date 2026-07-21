@@ -3,7 +3,7 @@ from pathlib import Path
 from perpetrator.ingest import parse_trace_file
 from perpetrator.adapters.langgraph import langgraph_transfer_policy
 
-CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "corpus"
+CORPUS = Path(__file__).parent.parent.parent.parent / "datasets" / "noob-corpus-v1"
 
 TRACE = "week2-fix-4-wordcount-inject.json"
 

@@ -114,7 +114,7 @@ def _block(prefix: str, index: int) -> str:
 # Exactly 20 chars (match_text's block size) of pure HTML-tag syntax --
 # strips to whitespace only (0 alpha chars) under _is_pure_markup, modeling
 # the one genuinely-content-free residual candidate found in the Task 3.3
-# gate's full-content review (research/week5/task3-candidacy-extension-gate.md).
+# gate's full-content review.
 _MARKUP_BLOCK = "  </script>\n</body>\n"
 assert len(_MARKUP_BLOCK) == 20
 
@@ -226,7 +226,7 @@ def test_d2_candidacy_does_not_fire_when_lost_spans_are_pure_markup():
     # A lost_spans list whose only entry is code-fence/HTML-tag syntax with
     # no identifiable content (_is_pure_markup) must NOT grant candidacy --
     # this is the narrowing derived from the Task 3.3 gate's full-content
-    # review (research/week5/task3-candidacy-extension-gate.md).
+    # review.
     graph = _graph_with_pure_markup_lost_spans_reaching_a_failure()
 
     hypotheses = ContextCorruptionDetector().detect(graph)

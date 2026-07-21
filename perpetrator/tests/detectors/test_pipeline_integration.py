@@ -8,7 +8,7 @@ from perpetrator.adapters.noob import noob_outcome_policy
 from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.detectors import LoopDetector, ContextCorruptionDetector, merge_hypotheses
 
-CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "corpus"
+CORPUS = Path(__file__).parent.parent.parent.parent / "datasets" / "noob-corpus-v1"
 
 
 def test_full_pipeline_runs_end_to_end_on_a_loop_trace():

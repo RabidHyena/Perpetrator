@@ -23,7 +23,7 @@ def _is_pure_markup(span: str) -> bool:
     function name, an import target) which retain >=4 letters. Derived from
     a full-content review of 8 lost_spans candidates that looked
     boilerplate-ish in the measurement script's truncated 3-line preview
-    (research/week5/candidacy-extension-output.txt): only 1 of those 8 was
+    -- only 1 of those 8 was
     actually pure markup once the full, untruncated lost_spans were read --
     the other 7 carried a real (if short) identifier fragment or had
     substantial content elsewhere in the same candidate's span list. This
@@ -32,8 +32,7 @@ def _is_pure_markup(span: str) -> bool:
     sample it was derived from): it excludes exactly 1 of 212, and both
     reference genuine candidates used throughout this gate's write-up (the
     jobqueue dashboard-SLA pair and the bookmarks Search-by-Content pair)
-    survive it. See research/week5/task3-candidacy-extension-gate.md for the
-    full derivation and validation numbers."""
+    survive it."""
     stripped = _TAG_RE.sub("", _FENCE_RE.sub("", span))
     return sum(1 for c in stripped if c.isalpha()) < 4
 
@@ -92,7 +91,7 @@ class ContextCorruptionDetector:
     them all. lost_fields is NOT narrowed the same way: a structured field
     name is inherently identifying (there is no "pure markup" reading of a
     missing JSON key), so the exemption there is unconditional. Measured on
-    Corpus v1 (research/week5/task3-candidacy-extension-gate.md): this
+    Corpus v1: this
     narrowing removes exactly 1 of 212 candidates that bool(lost_spans)
     alone would have introduced, and both reference genuine candidates used
     throughout that gate (the jobqueue dashboard-SLA pair, the bookmarks
@@ -105,9 +104,7 @@ class ContextCorruptionDetector:
     agent-pair types in Corpus v1) were each tried and each failed to
     cleanly separate the one genuine injected corruption from the ~24-30
     other real, non-corrupting lossy handoffs D2 also legitimately finds on
-    the killer-demo trace. See research/week4/context-corruption-calibration.md
-    for the full investigation and PERPETRATOR_SPEC.md 4.5 for the exact
-    numbers.
+    the killer-demo trace. See PERPETRATOR_SPEC.md 4.5 for the exact numbers.
 
     Runs its OWN internal extract_handoffs pass
     at weak_match_threshold, separate from whatever data_flow edges already

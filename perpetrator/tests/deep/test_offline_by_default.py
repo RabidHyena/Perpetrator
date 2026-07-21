@@ -20,7 +20,7 @@ from perpetrator.extraction import extract_handoffs
 from perpetrator.graph.builder import build_graph
 from perpetrator.ingest import parse_trace_file
 
-TRACE = Path(__file__).resolve().parents[3] / "research" / "week2" / "corpus" / "week2-fix-4-wordcount-inject.json"
+TRACE = Path(__file__).resolve().parents[3] / "datasets" / "noob-corpus-v1" / "week2-fix-4-wordcount-inject.json"
 
 
 @pytest.fixture

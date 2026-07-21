@@ -3,7 +3,7 @@
 Pure string -> bool/spans functions. No pydantic, no I/O -- kept independent
 of the model layer so this module can be unit-tested in isolation and reused
 by anything that ever needs a secret-shape check (mirrors the existing bash
-gate in research/week3/canary/capture_canary.sh, whose SECRET_PATTERN this
+gate used in the Week 3 canary check, whose SECRET_PATTERN this
 module's named patterns deliberately match, translated to Python re).
 """
 from __future__ import annotations
@@ -67,7 +67,7 @@ def find_high_entropy_tokens(text: str) -> list[tuple[int, int]]:
 
 _OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
 
-# Measured on Corpus v1 (research/week6/pii-pattern-corpus-scan-output.txt):
+# Measured on Corpus v1:
 # two systematic false-positive classes, narrowed in response to what was
 # actually observed, not guessed ahead of data.
 #

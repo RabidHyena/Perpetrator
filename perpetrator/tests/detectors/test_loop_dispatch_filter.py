@@ -9,7 +9,7 @@ from perpetrator.models import Event, EventKind, Payload, PayloadMessage, Transf
 from perpetrator.adapters import apply_transfer_policy
 from perpetrator.adapters.langgraph import langgraph_transfer_policy
 
-CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "corpus"
+CORPUS = Path(__file__).parent.parent.parent.parent / "datasets" / "noob-corpus-v1"
 
 
 def _detect_with_policy(trace_file: str):

@@ -67,9 +67,9 @@ def _parse_system_instructions(raw_json: str) -> PayloadMessage | None:
     """gen_ai.system_instructions is a list of {type, content} parts directly —
     unlike input/output.messages it has no role/parts wrapper. Treated as one
     'system'-role message. Reading this key directly (rather than going
-    through the old research/week1/trace_utils.py:content_attrs() helper)
-    fixes a documented Week 1 gap: content_attrs()'s hint-matching silently
-    excluded gen_ai.system_instructions entirely (otel-attributes.md)."""
+    through the old Week 1 content_attrs() helper)
+    fixes a documented Week 1 gap: that helper's hint-matching silently
+    excluded gen_ai.system_instructions entirely."""
     if not raw_json:
         return None
     try:

@@ -8,7 +8,7 @@ from perpetrator.adapters.noob import noob_outcome_policy
 from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.detectors.context_corruption import ContextCorruptionDetector
 
-CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "corpus"
+CORPUS = Path(__file__).parent.parent.parent.parent / "datasets" / "noob-corpus-v1"
 
 
 def _detect(trace_file: str):
@@ -33,9 +33,8 @@ def test_negative_control_does_not_hallucinate_corruption():
 def test_positive_injection_trace_produces_the_genuine_corruption_as_a_candidate():
     # week2-fix-4-wordcount-inject.json: the killer-demo trace. D2 is a
     # deterministic CANDIDATE GENERATOR, not a root-cause verdict (see
-    # PERPETRATOR_SPEC.md 4.5's redefinition and
-    # research/week4/context-corruption-calibration.md for the full
-    # investigation -- five separate discriminators, including a rigorous
+    # PERPETRATOR_SPEC.md 4.5's redefinition). The measurement behind it:
+    # five separate discriminators, including a rigorous
     # leave-one-out baseline-anomaly sweep across all 32 corpus agent-pair
     # types, were each measured and found NOT to cleanly rank the genuine
     # injected corruption above the ~24-30 other real (non-corrupting)

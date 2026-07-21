@@ -2,7 +2,7 @@ from pathlib import Path
 
 from perpetrator.ingest import parse_trace_file
 
-CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "corpus"
+CORPUS = Path(__file__).parent.parent.parent.parent / "datasets" / "noob-corpus-v1"
 
 
 def test_every_corpus_v1_trace_parses_cleanly():

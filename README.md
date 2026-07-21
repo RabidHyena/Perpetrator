@@ -24,7 +24,7 @@ Judge verdict for this run: decisive
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-This trace is a deliberately injected failure with a known ground truth, verified by differential testing: an identical pipeline run twice, only the injected cut varies — the control run passes, the injection run fails on exactly the cut fact and nothing else. Real production failures aren't staged this cleanly, but this is exactly how Perpetrator explains one when it finds it. Full methodology: [`research/week5/deep-judge-gate.md`](research/week5/deep-judge-gate.md).
+This trace is a deliberately injected failure with a known ground truth, verified by differential testing: an identical pipeline run twice, only the injected cut varies — the control run passes, the injection run fails on exactly the cut fact and nothing else. Real production failures aren't staged this cleanly, but this is exactly how Perpetrator explains one when it finds it.
 
 ---
 
@@ -66,7 +66,7 @@ export ANTHROPIC_API_KEY=your-key-here
 perp analyze path/to/trace.json --deep --judge-provider anthropic --judge-model <model>
 ```
 
-**A scoped claim, not a hedge:** the judge's causal-reasoning quality is validated on exactly one model — NVIDIA's nemotron, the default, via a differential test against a known ground truth ([`research/week5/deep-judge-gate.md`](research/week5/deep-judge-gate.md)). The provider-agnostic interface is a structural fact, proven with a mocked client — not a claim that another provider's judgment is equally good. That is currently unmeasured; picking a different provider means picking that up as an open question, not a settled one.
+**A scoped claim, not a hedge:** the judge's causal-reasoning quality is validated on exactly one model — NVIDIA's nemotron, the default, via a differential test against a known ground truth, replayed in [`perpetrator/tests/deep/test_chain_inject_verdict.py`](perpetrator/tests/deep/test_chain_inject_verdict.py). The provider-agnostic interface is a structural fact, proven with a mocked client — not a claim that another provider's judgment is equally good. That is currently unmeasured; picking a different provider means picking that up as an open question, not a settled one.
 
 `--json` and `--output <file>` are also available for machine-readable / file output.
 

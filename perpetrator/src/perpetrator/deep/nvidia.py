@@ -10,8 +10,8 @@ DEFAULT_KEY_ENV = "NVIDIA_API_KEY"
 class NvidiaJudgeClient(OpenAICompatJudgeClient):
     """Preset of OpenAICompatJudgeClient for NVIDIA NIM -- the provider and
     model this project's judge was actually differential-tested against
-    (research/week5/deep-judge-gate.md, Corpus v1's checker,
-    research/week5/langgraph_chain_inject_live.py). Kept as a named,
+    (differential-tested against Corpus v1's checker on the
+    addressed-injection substrate). Kept as a named,
     first-class class rather than folded anonymously into the generic path,
     since it is the one provider this project can claim causal-reasoning
     quality for.

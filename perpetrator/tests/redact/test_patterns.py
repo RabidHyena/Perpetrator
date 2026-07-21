@@ -52,7 +52,7 @@ def test_high_entropy_ignores_git_sha():
 
 
 def test_high_entropy_ignores_short_candidate_id():
-    # Real D2 candidate_id shape from research/week5/fixtures/chain_inject_verdict.json
+    # Real D2 candidate_id shape from tests/fixtures/chain_inject_verdict.json
     text = "candidate_id: eqJFQeSBVN0=->A7q1eZKnnSo="
     assert find_high_entropy_tokens(text) == []
 

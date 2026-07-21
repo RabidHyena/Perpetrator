@@ -7,11 +7,11 @@ from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.graph.builder import build_graph
 from perpetrator.detectors.loop import LoopDetector
 
-CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "corpus"
+CORPUS = Path(__file__).parent.parent.parent.parent / "datasets" / "noob-corpus-v1"
 
 # Grouped by node-visit (parent_id) and clustered by shingle containment,
 # these 3 Corpus v1 traces show a genuine 2x repeat of a node's call
-# signature -- measured directly (see research/week4/loop-threshold-calibration.md):
+# signature -- measured directly:
 #   week2-run-3-wordcount.json:  qa repeats (containment 0.867), code_fixer repeats too
 #   week2-run-8-expense.json:    qa repeats (containment 0.867), code_fixer repeats too
 #   week2-run-7-kanban.json:     qa repeats (containment 0.922); code_fixer visited only
@@ -27,7 +27,7 @@ REPEAT_TRACES = ["week2-run-3-wordcount.json", "week2-run-8-expense.json", "week
 # 3.1, 4.5), so LoopDetector correctly reports nothing on any of them --
 # not because they share one label, but because none has a genuine repeated
 # call signature outside file_generator's fan-out. Their manifest.json
-# labels (research/week2/corpus/manifest.json) actually differ:
+# labels (datasets/noob-corpus-v1/manifest.json) actually differ:
 #   - code_fixer_loop_truncated: week2-run-2-bookmarks.json,
 #     week2-run-5-mdsite.json, week2-run-6-urlshort.json,
 #     week2-run-10-jobqueue.json -- single qa visit and single code_fixer

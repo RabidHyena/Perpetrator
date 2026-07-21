@@ -40,11 +40,11 @@ Fields whose consumers are written and correct, but which nothing upstream ever 
 
 **`tests/test_cli.py:285`** — `test_env_key_value_never_appears_in_output_even_on_failure` asserts on a mock, not on behaviour. It injects a fixed failure string that has no relationship to the key, so it would pass unchanged even if real client construction leaked the key into an exception message. The real key-reading path (`os.environ.get` in `openai_compat.py`/`anthropic.py`) is never exercised by it. Genuine coverage of that property today comes from `test_deep_flag_without_api_key_fails_cleanly` (key-absent branch only) — the key-present-but-request-fails branch is untested.
 
-**Flag-shape secret guard** — `test_no_cli_option_can_ever_receive_a_raw_secret_value` scans flag literals in `cli.py`. A flag assembled at runtime from a variable would evade it. It is a strong structural guard, not a proof. (See `research/week6/judge-provider-gate.md`, Gate 5.)
+**Flag-shape secret guard** — `test_no_cli_option_can_ever_receive_a_raw_secret_value` scans flag literals in `cli.py`. A flag assembled at runtime from a variable would evade it. It is a strong structural guard, not a proof.
 
 ## 5. Scope boundaries, documented elsewhere
 
-Not repeated here in full: `--deep` supports one shared downstream failure per run; outcome recognition covers exactly the two conventions this project has built; the judge's causal-reasoning quality is validated on nemotron only, other providers being structurally supported but unbenchmarked. See `README.md`, `research/week6/cli-gate.md` and `research/week6/judge-provider-gate.md`.
+Not repeated here in full: `--deep` supports one shared downstream failure per run; outcome recognition covers exactly the two conventions this project has built; the judge's causal-reasoning quality is validated on nemotron only, other providers being structurally supported but unbenchmarked. See `README.md` and the acceptance tests in `perpetrator/tests/test_cli.py`.
 
 ---
 

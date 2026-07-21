@@ -3,9 +3,8 @@ like the real Week 3 crewai incident (opentelemetry-instrumentation-crewai's
 _extract_attributes() dumping str(obj.__dict__) for an LLM object whose
 api_key field is a live NVIDIA key) when that dump is quoted verbatim as
 Evidence -- e.g. by a hypothetical D2 candidate whose lost content happened
-to include a serialized LLM object. Never uses a real key value (see
-research/week3/findings.md for why the original blob was purged, not just
-redacted)."""
+to include a serialized LLM object. Never uses a real key value: the original
+blob was purged, not merely redacted."""
 from __future__ import annotations
 
 from perpetrator.models import Evidence, RootCauseHypothesis

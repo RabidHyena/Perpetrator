@@ -4,7 +4,7 @@ from perpetrator.ingest import parse_trace_file
 from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.detectors.loop import _group_node_visits
 
-CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "corpus"
+CORPUS = Path(__file__).parent.parent.parent.parent / "datasets" / "noob-corpus-v1"
 
 CORPUS_FILES = [
     "week2-fix-1-bookmarks.json",

@@ -11,13 +11,13 @@ from perpetrator.extraction import extract_handoffs
 from perpetrator.graph.builder import build_graph
 from perpetrator.ingest import parse_trace_file
 
-ROOT = Path(__file__).resolve().parents[3]
-TRACE = ROOT / "research" / "week5" / "langgraph_chain_inject_live_trace.json"
-FIXTURE = ROOT / "research" / "week5" / "fixtures" / "chain_inject_verdict.json"
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+TRACE = FIXTURES / "langgraph_chain_inject_live_trace.json"
+FIXTURE = FIXTURES / "chain_inject_verdict.json"
 
 
 class RecordedClient:
-    """Replays the live measurement (research/week5/deep-judge-gate.md) --
+    """Replays the live measurement recorded in chain_inject_verdict.json --
     the measurement CONSERVED, not simulated."""
 
     def __init__(self, raw: str):
@@ -44,7 +44,7 @@ def test_judge_verdict_on_the_addressed_injection_trace_matches_the_recorded_liv
 
     assert verdict.ranked, "the recorded verdict must parse into a ranking"
 
-    # The live gate (research/week5/deep-judge-gate.md): a single D2 candidate
+    # The live gate: a single D2 candidate
     # (researcher->checker), and the judge decisively, causally ranked it --
     # not a leaked-answer coincidence, not an ambiguous abstention.
     researcher_to_checker = candidate_id(candidates[0])

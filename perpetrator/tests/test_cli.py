@@ -20,7 +20,7 @@ from perpetrator.ingest import parse_trace_file
 from perpetrator.report.terminal import render_terminal
 
 runner = CliRunner()
-TRACE = Path(__file__).resolve().parents[2] / "research" / "week5" / "langgraph_chain_inject_live_trace.json"
+TRACE = Path(__file__).parent / "fixtures" / "langgraph_chain_inject_live_trace.json"
 
 
 def test_analyze_terminal_output_matches_reporter_shape():
@@ -229,7 +229,7 @@ def test_no_cli_option_can_ever_receive_a_raw_secret_value():
 
 # --- Gate 1: perp analyze matches a direct Reporter call, byte-for-byte ---
 
-FIXTURE = Path(__file__).resolve().parents[2] / "research" / "week5" / "fixtures" / "chain_inject_verdict.json"
+FIXTURE = Path(__file__).parent / "fixtures" / "chain_inject_verdict.json"
 
 
 def test_perp_analyze_without_deep_matches_direct_reporter_call():
@@ -362,8 +362,7 @@ def test_perp_analyze_without_deep_makes_zero_network_calls_regardless_of_provid
 
 
 # --- the README's quickstart must work verbatim, and a missing optional SDK
-# --- must produce a CLI error, not a traceback (research/week6/cli-gate.md
-# --- claims "clean CLI-style error, no raw traceback" -- these make it true)
+# --- must produce a clean CLI-style error, not a raw traceback
 
 def test_openai_is_a_base_dependency_not_an_extra():
     """The first --deep command in the README uses the DEFAULT provider

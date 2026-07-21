@@ -5,7 +5,7 @@ from perpetrator.ingest import parse_trace_file
 from perpetrator.adapters import apply_outcome_policy
 from perpetrator.adapters.noob import noob_outcome_policy
 
-CORPUS = Path(__file__).parent.parent.parent.parent / "research" / "week2" / "corpus"
+CORPUS = Path(__file__).parent.parent.parent.parent / "datasets" / "noob-corpus-v1"
 
 # Ground truth: does this trace's manifest.json entry describe a run that
 # actually reached a real QA failure? Verified directly against every trace
