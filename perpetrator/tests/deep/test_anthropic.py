@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import pytest
 
+# The `anthropic` SDK is the optional deep-anthropic extra, not a base
+# dependency -- same convention as test_text_fuzzy.py's datasketch skip.
+pytest.importorskip("anthropic")
+
 from perpetrator.deep.anthropic import AnthropicJudgeClient
 
 
