@@ -46,6 +46,10 @@ Fields whose consumers are written and correct, but which nothing upstream ever 
 
 Not repeated here in full: `--deep` supports one shared downstream failure per run; outcome recognition covers exactly the two conventions this project has built; the judge's causal-reasoning quality is validated on nemotron only, other providers being structurally supported but unbenchmarked. See `README.md` and the acceptance tests in `perpetrator/tests/test_cli.py`.
 
+## 6. Pre-existing lint and typing debt
+
+`ruff check src tests` reports 5 findings and `mypy src` reports 6. All of them predate the packaging work and none is fixed here: 3 `E731` lambda-assignments and 1 `F401`/1 `E402` in tests; 3 missing-stub errors for `networkx`, 1 for the optional `datasketch`, and 2 genuine typing errors (`adapters/langgraph.py` narrowing `str | None` to a `Literal`, `detectors/context_corruption.py` assigning `float | None` to a `float`). Tracked deliberately rather than silenced: the two typing errors are real and the stub errors are one `types-networkx` dependency away.
+
 ---
 
 ## What used to be on this list
