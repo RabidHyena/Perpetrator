@@ -25,7 +25,7 @@ def test_no_deep_sets_judge_ran_false_and_no_judge_fields():
     candidate = _corruption_hypothesis()
     result = render_json(MergeResult(loop_findings=[], corruption_candidates=[candidate]))
     assert result.judge_ran is False
-    assert result.judge_decisive is None
+    assert result.judge_verdicts == []
     assert result.corruption_candidates[0].judged is None
     assert result.corruption_candidates[0].candidate.chain == candidate.chain
 
@@ -41,11 +41,40 @@ def test_deep_populates_judge_fields_and_per_candidate_judged():
         decisive=True,
         model="nvidia/llama-3.3-nemotron-super-49b-v1.5",
     )
-    result = render_json(MergeResult(loop_findings=[], corruption_candidates=[candidate]), judge_verdict=verdict)
+    result = render_json(
+        MergeResult(loop_findings=[], corruption_candidates=[candidate]), judge_verdicts=[verdict]
+    )
     assert result.judge_ran is True
-    assert result.judge_decisive is True
-    assert result.judge_model == "nvidia/llama-3.3-nemotron-super-49b-v1.5"
+    assert len(result.judge_verdicts) == 1
+    assert result.judge_verdicts[0].decisive is True
+    assert result.judge_verdicts[0].model == "nvidia/llama-3.3-nemotron-super-49b-v1.5"
+    # This candidate carries no status/outcome Evidence, so its group key is None.
+    assert result.judge_verdicts[0].failure_event_id is None
     assert result.corruption_candidates[0].judged.reasoning == "causal"
+
+
+def test_json_schema_version_is_2_and_one_group_report_per_failure():
+    failure_a = Evidence(event_id="fail_a", quote="status=fail", field="outcome")
+    failure_b = Evidence(event_id="fail_b", quote="status=fail", field="outcome")
+    candidate_a = RootCauseHypothesis(
+        chain=["src_a", "dst_a", "fail_a"], failure_type="context_corruption", confidence=0.5,
+        narrative="n", evidence=[failure_a], detector="D2",
+    )
+    candidate_b = RootCauseHypothesis(
+        chain=["src_b", "dst_b", "fail_b"], failure_type="context_corruption", confidence=0.5,
+        narrative="n", evidence=[failure_b], detector="D2",
+    )
+    verdict_a = JudgeVerdict(ranked=[], decisive=False, abstention_reason="a", model="m")
+    verdict_b = JudgeVerdict(ranked=[], decisive=False, abstention_reason="b", model="m")
+
+    result = render_json(
+        MergeResult(loop_findings=[], corruption_candidates=[candidate_a, candidate_b]),
+        judge_verdicts=[verdict_a, verdict_b],
+    )
+    assert result.schema_version == 2
+    assert len(result.judge_verdicts) == 2
+    assert result.judge_verdicts[0].failure_event_id == "fail_a"
+    assert result.judge_verdicts[1].failure_event_id == "fail_b"
 
 
 def test_loop_and_corruption_fields_stay_separate():

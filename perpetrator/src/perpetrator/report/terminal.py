@@ -13,7 +13,7 @@ from rich.console import Console
 from rich.panel import Panel
 
 from perpetrator.detectors import MergeResult
-from perpetrator.detectors.candidates import lost_content_of
+from perpetrator.detectors.candidates import group_by_failure, lost_content_of
 from perpetrator.models import JudgeVerdict, RootCauseHypothesis
 from perpetrator.redact.boundary import redact_hypotheses, redact_verdict
 from perpetrator.report.pairing import CandidateWithVerdict, pair_candidates
@@ -59,10 +59,16 @@ def _render_corruption_candidate(pair: CandidateWithVerdict, verdict_present: bo
     return Panel("\n".join(lines), title="[CANDIDATE] context_corruption")
 
 
-def render_terminal(merge_result: MergeResult, judge_verdict: JudgeVerdict | None = None) -> str:
+def _decisive_note(verdict: JudgeVerdict) -> str:
+    return "decisive" if verdict.decisive else f"not decisive: {verdict.abstention_reason}"
+
+
+def render_terminal(merge_result: MergeResult, judge_verdicts: list[JudgeVerdict] | None = None) -> str:
     loop_findings = redact_hypotheses(merge_result.loop_findings)
     corruption_candidates = redact_hypotheses(merge_result.corruption_candidates)
-    redacted_verdict = redact_verdict(judge_verdict) if judge_verdict is not None else None
+    redacted_verdicts = (
+        [redact_verdict(v) for v in judge_verdicts] if judge_verdicts is not None else None
+    )
 
     # file=io.StringIO(): render_terminal is a pure function, it must never
     # write to a real, live console (which on legacy Windows terminals can
@@ -82,13 +88,28 @@ def render_terminal(merge_result: MergeResult, judge_verdict: JudgeVerdict | Non
 
     if corruption_candidates:
         console.print("[bold]Corruption candidates (unranked set)[/bold]")
-        if redacted_verdict is not None:
-            decisive_note = "decisive" if redacted_verdict.decisive else (
-                f"not decisive: {redacted_verdict.abstention_reason}"
-            )
-            console.print(f"Judge verdict for this run: {decisive_note}")
-        pairs = pair_candidates(corruption_candidates, redacted_verdict)
-        for pair in pairs:
-            console.print(_render_corruption_candidate(pair, verdict_present=redacted_verdict is not None))
+        # One section per failure group (Task 2), in group_by_failure order.
+        # The single-group case must render byte-identically to before this
+        # change: heading, the run-level verdict line, then the candidate
+        # panels -- no group header. cli.py's _run_judge builds judge_verdicts
+        # from this exact same group_by_failure(candidates) call, in the same
+        # order, so verdicts[i] is always group[i]'s own verdict.
+        groups = group_by_failure(corruption_candidates)
+        multi_group = len(groups) > 1
+        for index, (failure_id, group) in enumerate(groups):
+            verdict = redacted_verdicts[index] if redacted_verdicts is not None else None
+            if multi_group:
+                if verdict is not None:
+                    console.print(
+                        f"Failure {failure_id} ({len(group)} candidates) -- judge verdict: {_decisive_note(verdict)}"
+                    )
+                else:
+                    console.print(f"Failure {failure_id} ({len(group)} candidates)")
+            elif verdict is not None:
+                console.print(f"Judge verdict for this run: {_decisive_note(verdict)}")
+
+            pairs = pair_candidates(group, [verdict] if verdict is not None else None)
+            for pair in pairs:
+                console.print(_render_corruption_candidate(pair, verdict_present=redacted_verdicts is not None))
 
     return console.export_text()

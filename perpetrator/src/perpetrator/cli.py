@@ -19,7 +19,7 @@ from perpetrator.adapters.chain_inject import chain_inject_outcome_policy
 from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.adapters.noob import noob_outcome_policy
 from perpetrator.detectors import ContextCorruptionDetector, LoopDetector, merge_hypotheses
-from perpetrator.detectors.candidates import FAILURE_EVIDENCE_FIELDS
+from perpetrator.detectors.candidates import FAILURE_EVIDENCE_FIELDS, group_by_failure
 from perpetrator.extraction import extract_handoffs
 from perpetrator.graph.builder import build_graph
 from perpetrator.ingest import parse_trace_file
@@ -103,22 +103,22 @@ def analyze(
     graph = build_graph(events, extract_handoffs(events))
     merged = merge_hypotheses(LoopDetector().detect(graph) + ContextCorruptionDetector().detect(graph))
 
-    judge_verdict: JudgeVerdict | None = None
+    judge_verdicts: list[JudgeVerdict] | None = None
     if deep and merged.corruption_candidates:
-        judge_verdict = _run_judge(
+        judge_verdicts = _run_judge(
             merged.corruption_candidates, judge_provider, judge_base_url, judge_model, judge_key_env,
         )
 
     if json_output:
         report = render_json(
             merged,
-            judge_verdict,
+            judge_verdicts,
             engine_version=_engine_version(),
             config={"parsing": {"skipped": parse_result.skipped, "warnings": parse_result.warnings}},
         )
         text = report.model_dump_json(indent=2)
     else:
-        text = render_terminal(merged, judge_verdict)
+        text = render_terminal(merged, judge_verdicts)
 
     if output is not None:
         output.write_text(text, encoding="utf-8")
@@ -182,43 +182,40 @@ def _build_judge_client(
     return OpenAICompatJudgeClient(custom_base_url, custom_model, custom_env), custom_model
 
 
-def _generic_failure_description(candidates: list[RootCauseHypothesis]) -> str:
+def _generic_failure_description(failure_id: str | None, group: list[RootCauseHypothesis]) -> str:
     """The only failure-description source generically available for an
     arbitrary trace: D2 always attaches a status/outcome Evidence entry to
     the failure event each candidate reaches (context_corruption.py).
     Thinner than a bespoke checker's free-text explanation, but honest --
     it's the only thing every D2 candidate carries, on any trace.
 
-    The failure event is read off that Evidence entry, NOT off chain[-1].
+    Operates on ONE group already partitioned by failure_event_id_of
+    (detectors/candidates.py:group_by_failure) -- failure_id is that group's
+    key, group its candidates. The failure event is read off the Evidence
+    entry whose event_id matches failure_id, NOT off chain[-1].
     merge_hypotheses concatenates the chains of a merged group
     (detectors/merge.py), so a merged candidate's last chain element is
     whatever its last component happened to contribute -- routinely not a
     failure event at all. Measured on week2-run-10-jobqueue.json: 3 distinct
     failures across D2's raw candidates, every one a real failure; after
     merge, 10 distinct chain tails, 11 of 23 of them not failing events --
-    which made this refuse --deep on a trace it should have accepted, and
-    could otherwise have handed the judge a description of the wrong event.
-    Evidence survives merge as a deduped set, so every component's failure
-    entry is still readable here."""
-    failures = {
-        e.event_id: e.quote
-        for c in candidates
-        for e in c.evidence
-        if e.field in FAILURE_EVIDENCE_FIELDS
-    }
-    if len(failures) > 1:
-        raise typer.BadParameter(
-            f"--deep currently supports one shared downstream failure per run; "
-            f"found {len(failures)} distinct failures among the corruption candidates. "
-            "This trace shape is untested -- rerun without --deep."
-        )
-    if not failures:
+    which used to make a single-description version of this refuse --deep on
+    a trace it should have accepted. Evidence survives merge as a deduped
+    set, so every component's failure entry is still readable here.
+
+    Grouping by failure (Task 1) means two distinct failures never reach
+    this function together -- each call sees only the group that shares
+    failure_id, so there is nothing left to refuse."""
+    if failure_id is None:
         # No D2 candidate can reach here (context_corruption.py always cites
         # the failure), so this covers only a future third-party detector
         # whose candidates omit it -- say so rather than invent a failure.
         return "No candidate carries a failure Evidence entry describing the downstream failure."
-    ((failure_id, quote),) = failures.items()
-    return quote or f"Event {failure_id} reached a failure state."
+    for c in group:
+        for e in c.evidence:
+            if e.field in FAILURE_EVIDENCE_FIELDS and e.event_id == failure_id:
+                return e.quote or f"Event {failure_id} reached a failure state."
+    return f"Event {failure_id} reached a failure state."
 
 
 def _run_judge(
@@ -227,8 +224,18 @@ def _run_judge(
     base_url: str | None,
     model: str | None,
     key_env: str | None,
-) -> JudgeVerdict:
-    failure_description = _generic_failure_description(candidates)
+) -> list[JudgeVerdict]:
+    """Judges each D2 failure group independently (Task 2). Measured over the
+    project's corpus: the old one-description-per-run refusal fired on 10 of
+    10 traces that produce candidates -- --deep was executable on exactly one
+    synthetic demo fixture. Grouping first (group_by_failure) removes the
+    refusal entirely instead of loosening it.
+
+    The client is built once and a single cache dict is shared across every
+    group's judge_candidates call, so two groups that happen to produce an
+    identical prompt cost one call, not two -- and JudgeVerdict.cached
+    becomes reachable in a real run for the first time (previously cli.py
+    never passed a cache at all)."""
     try:
         client, resolved_model = _build_judge_client(provider, base_url, model, key_env)
     except ModuleNotFoundError as exc:
@@ -249,7 +256,13 @@ def _run_judge(
     # default analysis path entirely (spec 4.8, deep/__init__.py's invariant).
     from perpetrator.deep.judge import judge_candidates
 
-    return judge_candidates(candidates, failure_description, client, model=resolved_model)
+    cache: dict[str, str] = {}
+    return [
+        judge_candidates(
+            group, _generic_failure_description(failure_id, group), client, cache=cache, model=resolved_model
+        )
+        for failure_id, group in group_by_failure(candidates)
+    ]
 
 
 def main() -> None:

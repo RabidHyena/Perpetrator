@@ -35,7 +35,7 @@ def test_analyze_json_flag_emits_valid_versioned_json():
     result = runner.invoke(app, ["analyze", str(TRACE), "--json"])
     assert result.exit_code == 0
     parsed = json.loads(result.output)
-    assert parsed["schema_version"] == 1
+    assert parsed["schema_version"] == 2
     assert "loop_findings" in parsed
     assert "corruption_candidates" in parsed
     assert parsed["judge_ran"] is False
@@ -260,7 +260,7 @@ def test_perp_analyze_with_deep_matches_direct_reporter_call(monkeypatch):
         merged.corruption_candidates, recorded["failure_description"],
         _RecordedClient(recorded["raw_response"]), model=recorded["model"],
     )
-    expected = render_terminal(merged, verdict)
+    expected = render_terminal(merged, [verdict])
     assert result.output.rstrip("\n") == expected.rstrip("\n")
 
 
@@ -321,7 +321,7 @@ def test_judge_model_is_threaded_into_the_json_report(monkeypatch):
     )
     result = runner.invoke(app, ["analyze", str(TRACE), "--deep", "--json"])
     parsed = json.loads(result.output)
-    assert parsed["judge_model"] == "test-model-xyz"
+    assert parsed["judge_verdicts"][0]["model"] == "test-model-xyz"
 
 
 def test_judge_provider_openai_dispatches_to_openai_compat_client(monkeypatch):
@@ -430,15 +430,21 @@ def test_failure_description_reads_the_failure_evidence_not_the_chain_tail():
     merged_shaped = _d2_candidate("src", "recipient", "boom", tail=["other_src", "other_recipient"])
     assert merged_shaped.chain[-1] != "boom"  # the shape that used to be misread
 
-    assert _generic_failure_description([merged_shaped]) == "status=ok outcome=failure"
+    assert _generic_failure_description("boom", [merged_shaped]) == "status=ok outcome=failure"
 
 
-def test_failure_description_still_refuses_genuinely_distinct_failures():
+def test_failure_description_computed_independently_per_group_no_longer_refuses():
+    """The multi-failure refusal is gone: group_by_failure already partitions
+    candidates by the failure they reach, so each group's description is
+    derived from that group alone -- two distinct failures across groups
+    never raises."""
     from perpetrator.cli import _generic_failure_description
 
-    candidates = [_d2_candidate("s1", "r1", "boom_one"), _d2_candidate("s2", "r2", "boom_two")]
-    with pytest.raises(Exception, match="2 distinct failures"):
-        _generic_failure_description(candidates)
+    group_one = [_d2_candidate("s1", "r1", "boom_one")]
+    group_two = [_d2_candidate("s2", "r2", "boom_two")]
+
+    assert _generic_failure_description("boom_one", group_one) == "status=ok outcome=failure"
+    assert _generic_failure_description("boom_two", group_two) == "status=ok outcome=failure"
 
 
 def test_failure_description_does_not_invent_a_failure_when_none_is_cited():
@@ -449,4 +455,80 @@ def test_failure_description_does_not_invent_a_failure_when_none_is_cited():
         chain=["a", "b"], failure_type="context_corruption", confidence=0.5,
         narrative="n", evidence=[], detector="third_party",
     )
-    assert "No candidate carries a failure Evidence entry" in _generic_failure_description([uncited])
+    assert "No candidate carries a failure Evidence entry" in _generic_failure_description(None, [uncited])
+
+
+# --- Task 2: judge each failure group; report per group ---
+
+CORPUS_TWO_FAILURE_TRACE = (
+    Path(__file__).parent.parent.parent / "datasets" / "noob-corpus-v1" / "week2-fix-4-wordcount-inject.json"
+)
+
+
+def test_run_judge_calls_client_once_per_group_and_returns_verdicts_in_group_order(monkeypatch):
+    calls = []
+
+    class _CountingClient:
+        def complete(self, prompt: str) -> str:
+            calls.append(prompt)
+            return '{"ranked": [], "decisive": false, "abstention_reason": "stub"}'
+
+    monkeypatch.setattr(cli_module, "_build_judge_client", lambda *a, **kw: (_CountingClient(), "test-model"))
+
+    group_one = [_d2_candidate("s1", "r1", "boom_one")]
+    group_two = [_d2_candidate("s2", "r2", "boom_two")]
+    verdicts = cli_module._run_judge(group_one + group_two, "nvidia", None, None, None)
+
+    assert len(calls) == 2
+    assert len(verdicts) == 2
+    assert all(v.model == "test-model" for v in verdicts)
+
+
+def test_identical_prompts_across_groups_hit_the_shared_cache(monkeypatch):
+    """Two groups whose candidates and failure description are byte-identical
+    (same source/recipient, same lost content, same failure quote -- just a
+    different failure event id, which never enters the prompt) must produce
+    the same prompt hash: one real client call, the second verdict cached."""
+    fixture_raw = (
+        '{"ranked": [{"candidate_id": "src->recipient", "rank": 1, '
+        '"semantic_relevance": 1.0, "reasoning": "r"}], "decisive": true, "abstention_reason": null}'
+    )
+    calls = []
+
+    class _CountingClient:
+        def complete(self, prompt: str) -> str:
+            calls.append(prompt)
+            return fixture_raw
+
+    monkeypatch.setattr(cli_module, "_build_judge_client", lambda *a, **kw: (_CountingClient(), "test-model"))
+
+    candidate_1 = _d2_candidate("src", "recipient", "boom_one")
+    candidate_2 = _d2_candidate("src", "recipient", "boom_two")
+    verdicts = cli_module._run_judge([candidate_1, candidate_2], "nvidia", None, None, None)
+
+    assert len(calls) == 1, "identical prompts across groups must hit the shared cache, not call twice"
+    assert len(verdicts) == 2
+    assert verdicts[0].cached is False
+    assert verdicts[1].cached is True
+
+
+def test_multi_failure_corpus_trace_no_longer_raises_and_reports_one_verdict_per_group(monkeypatch):
+    """week2-fix-4-wordcount-inject.json: 30 D2 candidates across 2 distinct
+    downstream failures (measured). This trace shape used to raise
+    typer.BadParameter; now it must produce a report with one judge call and
+    one JudgeGroupReport per group."""
+    calls = []
+
+    class _CountingClient:
+        def complete(self, prompt: str) -> str:
+            calls.append(prompt)
+            return '{"ranked": [], "decisive": false, "abstention_reason": "stub"}'
+
+    monkeypatch.setattr(cli_module, "_build_judge_client", lambda *a, **kw: (_CountingClient(), "test-model"))
+
+    result = runner.invoke(app, ["analyze", str(CORPUS_TWO_FAILURE_TRACE), "--deep", "--json"])
+
+    assert result.exit_code == 0, result.output + str(result.exception)
+    parsed = json.loads(result.output)
+    assert len(calls) == 2
+    assert len(parsed["judge_verdicts"]) == 2

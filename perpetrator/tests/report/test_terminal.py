@@ -50,7 +50,7 @@ def test_merged_loop_corruption_is_not_tagged_deterministic():
 
 def test_corruption_candidate_without_deep_shows_run_deep_hint():
     result = MergeResult(loop_findings=[], corruption_candidates=[_corruption_hypothesis()])
-    out = render_terminal(result, judge_verdict=None)
+    out = render_terminal(result, judge_verdicts=None)
     assert "CANDIDATE" in out
     assert "beryllium prism" in out
     assert "--deep not run" in out
@@ -71,7 +71,7 @@ def test_corruption_candidate_with_deep_shows_reasoning_and_caveat():
         decisive=True,
     )
     result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
-    out = render_terminal(result, judge_verdict=verdict)
+    out = render_terminal(result, judge_verdicts=[verdict])
     assert "Explains the material composition gap causally." in out
     assert "not a deterministic fact" in out
     assert "--deep not run" not in out
@@ -81,8 +81,54 @@ def test_corruption_candidate_unranked_by_a_run_deep():
     candidate = _corruption_hypothesis()
     verdict = JudgeVerdict(ranked=[], decisive=False, abstention_reason="ambiguous")
     result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
-    out = render_terminal(result, judge_verdict=verdict)
+    out = render_terminal(result, judge_verdicts=[verdict])
     assert "did not evaluate this specific candidate" in out
+
+
+def _corruption_hypothesis_with_failure(source: str, recipient: str, failure: str) -> RootCauseHypothesis:
+    return RootCauseHypothesis(
+        chain=[source, recipient, failure],
+        failure_type="context_corruption",
+        confidence=0.6,
+        narrative=f"Handoff {source}->{recipient} lost content.",
+        evidence=[
+            Evidence(event_id=source, quote="the lost part", field="lost_content"),
+            Evidence(event_id=failure, quote="status=fail", field="outcome"),
+        ],
+        detector="D2",
+    )
+
+
+def test_single_group_renders_run_level_verdict_line_with_no_group_header():
+    candidate = _corruption_hypothesis_with_failure("src", "recipient", "boom")
+    verdict = JudgeVerdict(ranked=[], decisive=True, model="m")
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
+    out = render_terminal(result, judge_verdicts=[verdict])
+    assert "Judge verdict for this run: decisive" in out
+    assert "Failure boom" not in out  # single group never gets a group header
+
+
+def test_multi_group_prints_a_failure_line_per_group_with_its_own_verdict():
+    candidate_a = _corruption_hypothesis_with_failure("src_a", "dst_a", "boom_a")
+    candidate_b = _corruption_hypothesis_with_failure("src_b", "dst_b", "boom_b")
+    verdict_a = JudgeVerdict(ranked=[], decisive=True, model="m")
+    verdict_b = JudgeVerdict(ranked=[], decisive=False, abstention_reason="ambiguous", model="m")
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate_a, candidate_b])
+    out = render_terminal(result, judge_verdicts=[verdict_a, verdict_b])
+    assert "Failure boom_a (1 candidates) -- judge verdict: decisive" in out
+    assert "Failure boom_b (1 candidates) -- judge verdict: not decisive: ambiguous" in out
+    assert "Judge verdict for this run:" not in out  # that line is the single-group form only
+
+
+def test_multi_group_without_deep_prints_failure_line_with_no_verdict_clause():
+    candidate_a = _corruption_hypothesis_with_failure("src_a", "dst_a", "boom_a")
+    candidate_b = _corruption_hypothesis_with_failure("src_b", "dst_b", "boom_b")
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate_a, candidate_b])
+    out = render_terminal(result, judge_verdicts=None)
+    assert "Failure boom_a (1 candidates)" in out
+    assert "Failure boom_b (1 candidates)" in out
+    assert "judge verdict:" not in out
+    assert "--deep not run" in out
 
 
 def test_handoff_line_names_the_recipient_not_the_downstream_failure():
