@@ -213,6 +213,29 @@ def main(argv: list[str] | None = None) -> int:
     top = min(verdict.ranked, key=lambda jc: jc.rank) if verdict.ranked else None
 
     print(f"Judge decisive={verdict.decisive} top_ranked={top.candidate_id if top else 'none (abstention)'}")
+
+    # Per-group diagnostic: which failure mode a miss actually is -- a
+    # truncated/partial ranking (fewer returned than the group holds) versus
+    # a complete ranking that omits the ground truth outright, and whether
+    # any returned id doesn't belong to the group at all (hallucinated).
+    for i, (fid, group) in enumerate(groups):
+        v = verdicts[i]
+        group_ids = {candidate_id(c) for c in group}
+        in_group = [jc for jc in v.ranked if jc.candidate_id in group_ids]
+        hallucinated = [jc for jc in v.ranked if jc.candidate_id not in group_ids]
+        print(
+            f"Group {fid}: candidates={len(group)} returned={len(v.ranked)} "
+            f"in-group={len(in_group)} hallucinated={len(hallucinated)} "
+            f"decisive={v.decisive} abstention_reason={v.abstention_reason}"
+        )
+        if i == group_index:
+            for jc in sorted(v.ranked, key=lambda jc: jc.rank):
+                marker = "  <-- GROUND TRUTH" if jc.candidate_id == gt_id else ""
+                print(f"  rank={jc.rank} semantic_relevance={jc.semantic_relevance} candidate_id={jc.candidate_id}{marker}")
+                if jc is top or jc.candidate_id == gt_id:
+                    print(f"    reasoning: {jc.reasoning}")
+            print(f"RANKED: {len(v.ranked)}/{len(group)} in-group={len(in_group)} hallucinated={len(hallucinated)}")
+
     print(f"TOP1: {'hit' if hit else 'miss'} rank={rank_field}/{group_size} decisive={verdict.decisive}")
     return 0
 

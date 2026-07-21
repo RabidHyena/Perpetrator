@@ -86,3 +86,108 @@ def test_top1_line_uses_nr_token_when_the_judge_never_ranks_the_ground_truth(mon
     assert exit_code == 0
     assert f"TOP1: miss rank=NR/{group_size} decisive=False" in output
     assert f"rank={group_size + 1}/" not in output
+
+
+def test_diagnostic_block_reports_a_partial_ranking_that_still_hits(monkeypatch):
+    """A judge that returns FEWER entries than its group holds (ignoring the
+    prompt's "Rank every candidate" instruction) but still ranks the ground
+    truth first: the per-group line must show returned < candidates, with
+    every returned id correctly counted as in-group (none hallucinated),
+    and the TOP1 line must still read a plain hit -- the diagnostic block is
+    additive and must not change it."""
+    from perpetrator.models import JudgedCandidate, JudgeVerdict
+
+    module = _load_module()
+    candidates, groups, events_by_id = module._run_pipeline()
+    gt = module._ground_truth_candidates(candidates, events_by_id)[0]
+    gt_id = module.candidate_id(gt)
+    gt_failure_id = module.failure_event_id_of(gt)
+    group_index = next(i for i, (fid, _) in enumerate(groups) if fid == gt_failure_id)
+    gt_group = groups[group_index][1]
+    group_size = len(gt_group)
+    other_id = next(module.candidate_id(c) for c in gt_group if module.candidate_id(c) != gt_id)
+
+    def fake_run_judge(candidates, provider, base_url, model, key_env):
+        verdicts = []
+        for i, _ in enumerate(groups):
+            if i == group_index:
+                verdicts.append(
+                    JudgeVerdict(
+                        ranked=[
+                            JudgedCandidate(candidate_id=gt_id, rank=1, semantic_relevance=0.9, reasoning="gt reasoning"),
+                            JudgedCandidate(candidate_id=other_id, rank=2, semantic_relevance=0.5, reasoning="other reasoning"),
+                        ],
+                        decisive=True,
+                    )
+                )
+            else:
+                verdicts.append(JudgeVerdict(ranked=[], decisive=False, abstention_reason="not exercised by this test"))
+        return verdicts
+
+    monkeypatch.setattr("perpetrator.cli._run_judge", fake_run_judge)
+
+    out = io.StringIO()
+    with redirect_stdout(out):
+        exit_code = module.main([])
+
+    output = out.getvalue()
+    assert exit_code == 0
+    assert f"TOP1: hit rank=1/{group_size} decisive=True" in output
+    assert (
+        f"Group {gt_failure_id}: candidates={group_size} returned=2 in-group=2 hallucinated=0 "
+        "decisive=True abstention_reason=None" in output
+    )
+    assert f"RANKED: 2/{group_size} in-group=2 hallucinated=0" in output
+    assert "<-- GROUND TRUTH" in output
+
+
+def test_diagnostic_block_counts_a_hallucinated_id_separately_from_in_group(monkeypatch):
+    """A judge that echoes a candidate_id which does not belong to this
+    failure group at all (hallucinated, or copied from the other group) must
+    have that entry counted separately from in-group returns -- both in the
+    per-group diagnostic line and the RANKED summary line."""
+    from perpetrator.models import JudgedCandidate, JudgeVerdict
+
+    module = _load_module()
+    candidates, groups, events_by_id = module._run_pipeline()
+    gt = module._ground_truth_candidates(candidates, events_by_id)[0]
+    gt_id = module.candidate_id(gt)
+    gt_failure_id = module.failure_event_id_of(gt)
+    group_index = next(i for i, (fid, _) in enumerate(groups) if fid == gt_failure_id)
+    gt_group = groups[group_index][1]
+    group_size = len(gt_group)
+    hallucinated_id = "no-such-event->does-not-exist"
+
+    def fake_run_judge(candidates, provider, base_url, model, key_env):
+        verdicts = []
+        for i, _ in enumerate(groups):
+            if i == group_index:
+                verdicts.append(
+                    JudgeVerdict(
+                        ranked=[
+                            JudgedCandidate(candidate_id=hallucinated_id, rank=1, semantic_relevance=0.7, reasoning="bogus"),
+                            JudgedCandidate(candidate_id=gt_id, rank=2, semantic_relevance=0.6, reasoning="gt reasoning"),
+                        ],
+                        decisive=True,
+                    )
+                )
+            else:
+                verdicts.append(JudgeVerdict(ranked=[], decisive=False, abstention_reason="not exercised by this test"))
+        return verdicts
+
+    monkeypatch.setattr("perpetrator.cli._run_judge", fake_run_judge)
+
+    out = io.StringIO()
+    with redirect_stdout(out):
+        exit_code = module.main([])
+
+    output = out.getvalue()
+    assert exit_code == 0
+    assert f"TOP1: miss rank=2/{group_size} decisive=True" in output
+    assert (
+        f"Group {gt_failure_id}: candidates={group_size} returned=2 in-group=1 hallucinated=1 "
+        "decisive=True abstention_reason=None" in output
+    )
+    assert f"RANKED: 2/{group_size} in-group=1 hallucinated=1" in output
+    assert "<-- GROUND TRUTH" in output
+    assert f"candidate_id={hallucinated_id}" in output
