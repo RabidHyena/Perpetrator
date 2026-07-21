@@ -19,6 +19,7 @@ from perpetrator.adapters.chain_inject import chain_inject_outcome_policy
 from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.adapters.noob import noob_outcome_policy
 from perpetrator.detectors import ContextCorruptionDetector, LoopDetector, merge_hypotheses
+from perpetrator.detectors.candidates import FAILURE_EVIDENCE_FIELDS
 from perpetrator.extraction import extract_handoffs
 from perpetrator.graph.builder import build_graph
 from perpetrator.ingest import parse_trace_file
@@ -181,9 +182,6 @@ def _build_judge_client(
     return OpenAICompatJudgeClient(custom_base_url, custom_model, custom_env), custom_model
 
 
-_FAILURE_EVIDENCE_FIELDS = ("status", "outcome")
-
-
 def _generic_failure_description(candidates: list[RootCauseHypothesis]) -> str:
     """The only failure-description source generically available for an
     arbitrary trace: D2 always attaches a status/outcome Evidence entry to
@@ -206,7 +204,7 @@ def _generic_failure_description(candidates: list[RootCauseHypothesis]) -> str:
         e.event_id: e.quote
         for c in candidates
         for e in c.evidence
-        if e.field in _FAILURE_EVIDENCE_FIELDS
+        if e.field in FAILURE_EVIDENCE_FIELDS
     }
     if len(failures) > 1:
         raise typer.BadParameter(
