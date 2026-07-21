@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 from perpetrator.ingest import parse_trace_file

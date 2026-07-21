@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from perpetrator.models import Event, TransferMechanics
 
@@ -40,7 +41,7 @@ def langgraph_transfer_policy(event: Event) -> TransferMechanics:
       -- never guesses.
     """
     triggers = event.attrs.get(_TRIGGERS_ATTR, "")
-    control = "dispatch" if _DISPATCH_MARKER in triggers else None
+    control: Literal["dispatch"] | None = "dispatch" if _DISPATCH_MARKER in triggers else None
 
     match = _DISPATCH_INDEX_PATTERN.search(event.attrs.get(_PATH_ATTR, ""))
     index = int(match.group(1)) if match is not None else None

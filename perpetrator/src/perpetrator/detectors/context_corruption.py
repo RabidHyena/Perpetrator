@@ -154,9 +154,10 @@ class ContextCorruptionDetector:
                 # capped the same way every candidate's confidence is.
                 chain_confidence = MAX_CORRUPTION_CONFIDENCE
             else:
-                chain_confidence = path_confidence(graph, path)
-                if chain_confidence is None:
+                path_conf = path_confidence(graph, path)
+                if path_conf is None:
                     continue  # only a temporal-only path connects source to failure -- not a claim (spec 3.3)
+                chain_confidence = path_conf
 
             chain = [h.from_event_id] + path
             confidence = min(MAX_CORRUPTION_CONFIDENCE, h.confidence, chain_confidence)

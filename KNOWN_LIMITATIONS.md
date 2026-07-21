@@ -14,7 +14,7 @@ These are working, covered library APIs with no `perp analyze` route to them. Th
 
 > **If either is ever wired up, it must go through `redact/boundary.py` first.** They serialize whole `Event` objects — raw payload messages and `attrs` — so a naive `--dot`/`--graphml` flag would emit unredacted trace content. `redact/boundary.py` already names `--dot` among the paths it guards, and today it guards `RootCauseHypothesis`/`JudgeVerdict` only. This is the single highest-consequence item on this page.
 
-**Judge verdict caching** — `deep/judge.py`'s `cache` parameter and `JudgeVerdict.cached`. Covered by `tests/deep/test_judge.py::test_judge_caches_verdicts_by_payload_hash_and_does_not_call_twice`, but `cli.py` never passes a cache, so `cached=True` cannot occur in a real run. Caching across runs needs a persistence decision (where, keyed how, invalidated when) that no measured need has forced yet.
+**Judge verdict caching** — `deep/judge.py`'s `cache` parameter and `JudgeVerdict.cached`. Covered by `tests/deep/test_judge.py::test_judge_caches_verdicts_by_payload_hash_and_does_not_call_twice`. `cli.py:_run_judge` now builds one `cache` dict and shares it across every `group_by_failure` group's `judge_candidates` call, so `cached=True` is reachable in a real run whenever two groups happen to produce an identical prompt. What is still unimplemented is cross-run persistence: the cache lives only for the lifetime of one `perp analyze --deep` invocation and is discarded on exit. That needs a persistence decision (where, keyed how, invalidated when) that no measured need has forced yet.
 
 ## 2. Declared but never produced
 
@@ -30,6 +30,10 @@ Fields whose consumers are written and correct, but which nothing upstream ever 
 
 **`NodeVisit.events`** (`detectors/loop.py:69`) — populated, never read; only `.representative` is used.
 
+**`TransferMechanics.control_transfer` values `"linear"` and `"cycle_back"`** (`models.py:69`) — `adapters/langgraph.py:langgraph_transfer_policy` is the only transfer policy `cli.py` applies (`cli.py:102`), and it can only return `"dispatch"` or `None` (it returns `"dispatch"` on `__pregel_push` evidence and otherwise declines to guess between a first-ever linear call and a genuine cycle-back retry, per its own docstring). Neither string is ever produced as a `control_transfer` value anywhere in `src/perpetrator/`; both appear only in the `Literal` type declaration and in comments/allowlist code describing the distinction the adapter deliberately does not make. `LoopDetector.detect`'s positive-allowlist filter (`detectors/loop.py:181`, which excludes `"dispatch"` and `"linear"` from repeat candidacy) is therefore inert with respect to `"linear"`/`"cycle_back"` on any trace this pipeline can currently ingest — it only ever does work against `"dispatch"`, i.e. `file_generator`'s `Send()` fan-out. Measured: `control_transfer` distribution over every event in the kanban, bookmarks and jobqueue corpus traces is `{None, "dispatch"}` only.
+
+**`_group_node_visits` folds every agent's top-level `decision` event into one merged node-visit** (`detectors/loop.py:73`) — node-visits are grouped by `parent_id`. All top-level `decision` events across every agent in a trace share one common `parent_id` (the root/session span, e.g. `a3f52a16d69f2e96` in `week2-run-7-kanban.json`), so they collapse into a single `NodeVisit` attributed to whichever agent's decision is chronologically first. This does not affect the fix-loop repetition D1 is aimed at — those visits are formed by grouping each `decision` event's own id as the `parent_id` of its `llm_call` children, a separate and correctly-functioning key — but it means the root-level `decision` markers themselves are never individually analyzable by D1. Latent grouping artifact, not a known false positive.
+
 ## 3. Unwired
 
 **`extraction/text_fuzzy.py`** — `match_text_fuzzy` has no caller. Self-documented in the module's own docstring ("Not wired into extract_handoffs() as of Week 3 ... kept available but unwired"). Carries an optional dependency (`datasketch`) whose absence is the one skipped test in the suite.
@@ -44,11 +48,21 @@ Fields whose consumers are written and correct, but which nothing upstream ever 
 
 ## 5. Scope boundaries, documented elsewhere
 
-Not repeated here in full: `--deep` supports one shared downstream failure per run; outcome recognition covers exactly the two conventions this project has built; the judge's causal-reasoning quality is validated on nemotron only, other providers being structurally supported but unbenchmarked. See `README.md` and the acceptance tests in `perpetrator/tests/test_cli.py`.
+Not repeated here in full: outcome recognition covers exactly the two conventions this project has built; the judge's causal-reasoning quality is validated on nemotron only, other providers being structurally supported but unbenchmarked. See `README.md` and the acceptance tests in `perpetrator/tests/test_cli.py`.
+
+The one-shared-failure boundary is gone: `cli.py:_run_judge` now judges each D2 failure group independently via `group_by_failure`, sharing one client and one cache dict across the per-group `judge_candidates` calls. Measured over the project's corpus: the old one-description-per-run refusal fired on 10 of 10 candidate-producing corpus traces — `--deep` was executable on exactly one synthetic demo fixture. Grouping first removes the refusal entirely instead of loosening it.
 
 ## 6. Pre-existing lint and typing debt
 
-`ruff check src tests` reports 5 findings and `mypy src` reports 6. All of them predate the packaging work and none is fixed here: 3 `E731` lambda-assignments and 1 `F401`/1 `E402` in tests; 3 missing-stub errors for `networkx`, 1 for the optional `datasketch`, and 2 genuine typing errors (`adapters/langgraph.py` narrowing `str | None` to a `Literal`, `detectors/context_corruption.py` assigning `float | None` to a `float`). Tracked deliberately rather than silenced: the two typing errors are real and the stub errors are one `types-networkx` dependency away.
+`ruff check src tests` reports 0 findings (`All checks passed!`). The 5 findings this section used to describe (3 `E731` lambda-assignments and 1 `F401`/1 `E402` in tests) are fixed.
+
+`mypy src` reports 5 errors in 4 files. What changed: `types-networkx` is now a dev dependency, which cleared the 3 `networkx` missing-stub errors this section used to list, and the two genuine typing errors this section used to list are fixed (`adapters/langgraph.py` now narrows `control` to `Literal["dispatch"] | None`; `detectors/context_corruption.py:157` now resolves `path_confidence`'s `float | None` into an intermediate variable and only assigns `chain_confidence` once it is narrowed to `float`, preserving the original `continue`-on-`None` control flow exactly). What did not change: `extraction/text_fuzzy.py`'s `datasketch` missing-stub error, correctly optional-`[fuzzy]`-extra debt, left as is.
+
+What is new, surfaced only now that mypy can actually typecheck against real `networkx` types instead of treating the import as untyped: `graph/builder.py:45` and `:63`, and `detectors/loop.py:114`, each `Need type annotation` for a local bound to a `networkx` graph constructor. These were invisible before `types-networkx` was installed — the untyped import made every value flowing from `networkx` an implicit `Any`, so mypy had nothing to complain about. They are unrelated to the two typing errors this task set out to fix and are not touched here (`graph/builder.py` and `detectors/loop.py` are outside this task's file scope).
+
+Also new since this section's counts were last measured: `report/pairing.py:34` — `align_verdicts_with_groups` returns its `verdicts` parameter (typed `list[JudgeVerdict] | None`, narrowed to `list[JudgeVerdict]` on the non-`None` paths) where the signature promises `list[JudgeVerdict | None]`; `list` is invariant, so mypy flags the return as incompatible even though every element really is a `JudgeVerdict`. Introduced by the per-failure-group judging work earlier on this branch (`64e4035`/`4fcaab4`), predating this task's scope and not fixed here.
+
+Tracked deliberately rather than silenced: `ruff` is now clean; of `mypy`'s 5, one is documented optional-dependency debt (`datasketch`), three are newly-surfaced pre-existing gaps this task did not touch (out of its listed file scope), and one is pre-existing debt from work that landed on this branch before this task started.
 
 ---
 

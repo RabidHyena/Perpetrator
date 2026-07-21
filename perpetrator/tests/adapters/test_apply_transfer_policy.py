@@ -15,7 +15,9 @@ def _event(event_id: str, agent: str) -> Event:
 
 def test_apply_transfer_policy_sets_control_transfer_from_the_given_policy():
     events = [_event("a", "file_generator"), _event("b", "qa")]
-    policy = lambda e: TransferMechanics(control_transfer="dispatch") if e.agent == "file_generator" else TransferMechanics()
+
+    def policy(e: Event) -> TransferMechanics:
+        return TransferMechanics(control_transfer="dispatch") if e.agent == "file_generator" else TransferMechanics()
 
     result = apply_transfer_policy(events, policy)
 
@@ -36,7 +38,9 @@ def test_no_policy_applied_means_control_transfer_stays_none():
 
 def test_apply_transfer_policy_sets_dispatch_index_from_the_given_policy():
     events = [_event("a", "file_generator"), _event("b", "qa")]
-    policy = lambda e: TransferMechanics(dispatch_index=2) if e.agent == "file_generator" else TransferMechanics()
+
+    def policy(e: Event) -> TransferMechanics:
+        return TransferMechanics(dispatch_index=2) if e.agent == "file_generator" else TransferMechanics()
 
     result = apply_transfer_policy(events, policy)
 

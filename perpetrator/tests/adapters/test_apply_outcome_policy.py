@@ -15,7 +15,9 @@ def _event(event_id: str, agent: str) -> Event:
 
 def test_apply_outcome_policy_sets_outcome_from_the_given_policy():
     events = [_event("a", "qa"), _event("b", "code_fixer")]
-    policy = lambda e: "failure" if e.agent == "qa" else None
+
+    def policy(e: Event) -> str | None:
+        return "failure" if e.agent == "qa" else None
 
     result = apply_outcome_policy(events, policy)
 

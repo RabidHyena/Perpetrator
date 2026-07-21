@@ -12,6 +12,7 @@ from typer.testing import CliRunner
 from perpetrator.adapters import apply_outcome_policy, apply_transfer_policy
 from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.cli import app
+import perpetrator.cli as cli_module
 from perpetrator.deep.judge import judge_candidates as _judge_candidates
 from perpetrator.detectors import ContextCorruptionDetector, LoopDetector, merge_hypotheses
 from perpetrator.extraction import extract_handoffs
@@ -61,9 +62,6 @@ def test_analyze_output_flag_writes_to_file_not_stdout(tmp_path):
 def test_analyze_missing_trace_file_fails_cleanly():
     result = runner.invoke(app, ["analyze", "/no/such/trace.json"])
     assert result.exit_code != 0
-
-
-import perpetrator.cli as cli_module
 
 
 class _RecordedClient:
