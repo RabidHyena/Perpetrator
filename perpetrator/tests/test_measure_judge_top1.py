@@ -52,3 +52,37 @@ def test_dry_run_reports_the_single_ground_truth_candidate_and_exits_zero():
     assert "Ground truth: candidate_id=" in output
     assert "Group sizes:" in output
     assert "stopping before the judge call" in output
+
+
+def test_top1_line_uses_nr_token_when_the_judge_never_ranks_the_ground_truth(monkeypatch):
+    """A judge that abstains, or that ranks a group without ever mentioning
+    the ground-truth candidate_id, must not produce a numeric out-of-range
+    rank (the old group_size + 1 sentinel, e.g. "20/19") -- that reads as a
+    real, if poor, rank to anyone who hasn't read this script. It must
+    render as the literal "NR" token instead. No LLM call is made: _run_judge
+    is replaced before main() ever imports the real one."""
+    from perpetrator.models import JudgeVerdict
+
+    module = _load_module()
+    candidates, groups, events_by_id = module._run_pipeline()
+    gt = module._ground_truth_candidates(candidates, events_by_id)[0]
+    gt_failure_id = module.failure_event_id_of(gt)
+    group_index = next(i for i, (fid, _) in enumerate(groups) if fid == gt_failure_id)
+    group_size = len(groups[group_index][1])
+
+    def fake_run_judge(candidates, provider, base_url, model, key_env):
+        # One empty (abstained) verdict per failure group, matching
+        # perpetrator.cli._run_judge's return shape -- none ranks anything,
+        # so the ground-truth candidate is unranked in every group.
+        return [JudgeVerdict(ranked=[], decisive=False) for _ in groups]
+
+    monkeypatch.setattr("perpetrator.cli._run_judge", fake_run_judge)
+
+    out = io.StringIO()
+    with redirect_stdout(out):
+        exit_code = module.main([])
+
+    output = out.getvalue()
+    assert exit_code == 0
+    assert f"TOP1: miss rank=NR/{group_size} decisive=False" in output
+    assert f"rank={group_size + 1}/" not in output

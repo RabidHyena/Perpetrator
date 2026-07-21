@@ -22,9 +22,11 @@ id -- restated in _ground_truth_candidates' docstring):
   2. TARGET: a D2 corruption candidate whose chain[0] is that SOURCE event
      and whose chain[1] is an event with agent == "architect", where the
      target event's input text (Event.inputs.flat_text()) contains, at some
-     offset, an exact non-empty prefix of the source's output text -- the
-     same probe technique `verify_fault_inject.py` uses to confirm a
-     deterministic head-cut rather than a coincidental substring.
+     offset, an exact prefix of the source's output text at least PROBE_LEN
+     (200) characters long -- the same probe technique `verify_fault_inject.py`
+     uses to confirm a deterministic head-cut rather than a coincidental
+     substring (a probe shorter than PROBE_LEN can't be located, so it never
+     matches).
   3. The ground truth is whichever single D2 candidate satisfies both --
      if that set has zero or more than one member, the ground truth is
      AMBIGUOUS and the script refuses to guess: it prints why and exits 1.
@@ -196,19 +198,22 @@ def main(argv: list[str] | None = None) -> int:
     judged = next((jc for jc in verdict.ranked if jc.candidate_id == gt_id), None)
     group_size = len(gt_group)
     if judged is not None:
-        rank = judged.rank
-        hit = rank == 1
+        rank_field = str(judged.rank)
+        hit = judged.rank == 1
     else:
         # The judge did not rank the ground truth at all (abstention, or it
-        # omitted the id from its answer). Printed as group_size + 1: always
-        # outside the valid 1..group_size range, so it reads unmistakably
-        # as "not found" rather than a real worst-place rank.
-        rank = group_size + 1
+        # omitted the id from its answer). Printed as the literal token
+        # "NR" rather than a numeric rank: an out-of-range number like
+        # group_size + 1 (e.g. "20/19") still parses as a real, if poor,
+        # rank to anyone who hasn't read this script -- and this line is
+        # the one artifact a human pastes into a gate document without
+        # rereading the source. "NR" cannot be misread that way.
+        rank_field = "NR"
         hit = False
     top = min(verdict.ranked, key=lambda jc: jc.rank) if verdict.ranked else None
 
     print(f"Judge decisive={verdict.decisive} top_ranked={top.candidate_id if top else 'none (abstention)'}")
-    print(f"TOP1: {'hit' if hit else 'miss'} rank={rank}/{group_size} decisive={verdict.decisive}")
+    print(f"TOP1: {'hit' if hit else 'miss'} rank={rank_field}/{group_size} decisive={verdict.decisive}")
     return 0
 
 
