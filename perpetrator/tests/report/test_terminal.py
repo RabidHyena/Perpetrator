@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from perpetrator.detectors import MergeResult
 from perpetrator.detectors.candidates import candidate_id
 from perpetrator.models import Evidence, JudgedCandidate, JudgeVerdict, RootCauseHypothesis
@@ -115,8 +117,8 @@ def test_multi_group_prints_a_failure_line_per_group_with_its_own_verdict():
     verdict_b = JudgeVerdict(ranked=[], decisive=False, abstention_reason="ambiguous", model="m")
     result = MergeResult(loop_findings=[], corruption_candidates=[candidate_a, candidate_b])
     out = render_terminal(result, judge_verdicts=[verdict_a, verdict_b])
-    assert "Failure boom_a (1 candidates) -- judge verdict: decisive" in out
-    assert "Failure boom_b (1 candidates) -- judge verdict: not decisive: ambiguous" in out
+    assert "Failure boom_a (1 candidate) -- judge verdict: decisive" in out
+    assert "Failure boom_b (1 candidate) -- judge verdict: not decisive: ambiguous" in out
     assert "Judge verdict for this run:" not in out  # that line is the single-group form only
 
 
@@ -125,8 +127,8 @@ def test_multi_group_without_deep_prints_failure_line_with_no_verdict_clause():
     candidate_b = _corruption_hypothesis_with_failure("src_b", "dst_b", "boom_b")
     result = MergeResult(loop_findings=[], corruption_candidates=[candidate_a, candidate_b])
     out = render_terminal(result, judge_verdicts=None)
-    assert "Failure boom_a (1 candidates)" in out
-    assert "Failure boom_b (1 candidates)" in out
+    assert "Failure boom_a (1 candidate)" in out
+    assert "Failure boom_b (1 candidate)" in out
     assert "judge verdict:" not in out
     assert "--deep not run" in out
 
@@ -151,3 +153,63 @@ def test_handoff_line_agrees_with_the_id_the_judge_verdict_is_paired_on():
     out = render_terminal(MergeResult(loop_findings=[], corruption_candidates=[candidate]))
     source, _, target = candidate_id(candidate).partition("->")
     assert f"handoff: {source} -> {target}" in out
+
+
+def test_verdict_count_mismatch_raises_value_error_naming_both_counts():
+    """Review finding 1: verdicts shorter than groups used to raise a bare
+    IndexError -- correct in that it fails loudly, but the message said
+    nothing about why. A caller debugging this needs both counts."""
+    candidate_a = _corruption_hypothesis_with_failure("src_a", "dst_a", "boom_a")
+    candidate_b = _corruption_hypothesis_with_failure("src_b", "dst_b", "boom_b")
+    verdict_a = JudgeVerdict(ranked=[], decisive=True, model="m")
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate_a, candidate_b])
+    with pytest.raises(ValueError, match="1.*2|2.*1"):
+        render_terminal(result, judge_verdicts=[verdict_a])
+
+
+def test_none_group_renders_a_readable_label_not_the_literal_none():
+    """Review finding 2: failure_event_id_of returns None for a candidate
+    with no status/outcome Evidence (a hypothetical third-party detector's
+    output, per detectors/candidates.py). The group header used to print
+    the Python literal "None"."""
+    candidate_no_failure = _corruption_hypothesis()  # no status/outcome evidence -> group key None
+    candidate_with_failure = _corruption_hypothesis_with_failure("src_b", "dst_b", "boom_b")
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate_no_failure, candidate_with_failure])
+    out = render_terminal(result, judge_verdicts=None)
+    assert "Failure None (" not in out
+    assert "Failure boom_b (1 candidate)" in out
+
+
+def test_group_header_pluralizes_candidate_count():
+    candidate_a = _corruption_hypothesis_with_failure("src_a", "dst_a", "boom")
+    candidate_b = _corruption_hypothesis_with_failure("src_c", "dst_c", "boom")
+    other_group = _corruption_hypothesis_with_failure("src_z", "dst_z", "other")
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate_a, candidate_b, other_group])
+    out = render_terminal(result, judge_verdicts=None)
+    assert "Failure boom (2 candidates)" in out
+    assert "Failure other (1 candidate)" in out
+
+
+def test_verdict_ranking_a_candidate_outside_its_own_group_is_not_honoured():
+    """Review finding 3: verdicts[i] is documented (cli.py's _run_judge) to
+    be group[i]'s own verdict. If a verdict's .ranked names a candidate_id
+    that actually belongs to a different group -- a judge error -- that
+    candidate must render as unranked by ITS OWN group's verdict, not pick
+    up the stray ranking. Honouring a mismatched id would silently
+    misattribute a judge's reasoning to a candidate the judge never saw."""
+    candidate_a = _corruption_hypothesis_with_failure("src_a", "dst_a", "boom_a")
+    candidate_b = _corruption_hypothesis_with_failure("src_b", "dst_b", "boom_b")
+    verdict_a = JudgeVerdict(
+        ranked=[
+            JudgedCandidate(
+                candidate_id="src_b->dst_b", rank=1, semantic_relevance=0.9, reasoning="leaked from group a"
+            )
+        ],
+        decisive=True,
+        model="m",
+    )
+    verdict_b = JudgeVerdict(ranked=[], decisive=False, abstention_reason="ambiguous", model="m")
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate_a, candidate_b])
+    out = render_terminal(result, judge_verdicts=[verdict_a, verdict_b])
+    assert "leaked from group a" not in out
+    assert "did not evaluate this specific candidate" in out

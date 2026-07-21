@@ -16,7 +16,7 @@ from perpetrator.detectors import MergeResult
 from perpetrator.detectors.candidates import group_by_failure, lost_content_of
 from perpetrator.models import JudgeVerdict, RootCauseHypothesis
 from perpetrator.redact.boundary import redact_hypotheses, redact_verdict
-from perpetrator.report.pairing import CandidateWithVerdict, pair_candidates
+from perpetrator.report.pairing import CandidateWithVerdict, align_verdicts_with_groups, pair_candidates
 
 _JUDGE_CAVEAT = "Semantic judgment by the LLM judge, not a deterministic fact."
 _NO_DEEP_HINT = "--deep not run. Run --deep for causal analysis."
@@ -63,6 +63,19 @@ def _decisive_note(verdict: JudgeVerdict) -> str:
     return "decisive" if verdict.decisive else f"not decisive: {verdict.abstention_reason}"
 
 
+def _failure_group_label(failure_id: str | None) -> str:
+    """group_by_failure's key: a failure event id, or None when a candidate
+    carries no failure Evidence at all (a hypothetical third-party
+    detector's output -- context_corruption.py always attaches one, see
+    detectors/candidates.py:failure_event_id_of). Render that honestly
+    instead of the Python literal "None"."""
+    return failure_id if failure_id is not None else "(no identified failure event)"
+
+
+def _candidate_count(count: int) -> str:
+    return f"{count} candidate" if count == 1 else f"{count} candidates"
+
+
 def render_terminal(merge_result: MergeResult, judge_verdicts: list[JudgeVerdict] | None = None) -> str:
     loop_findings = redact_hypotheses(merge_result.loop_findings)
     corruption_candidates = redact_hypotheses(merge_result.corruption_candidates)
@@ -95,16 +108,16 @@ def render_terminal(merge_result: MergeResult, judge_verdicts: list[JudgeVerdict
         # from this exact same group_by_failure(candidates) call, in the same
         # order, so verdicts[i] is always group[i]'s own verdict.
         groups = group_by_failure(corruption_candidates)
+        group_verdicts = align_verdicts_with_groups(groups, redacted_verdicts)
         multi_group = len(groups) > 1
         for index, (failure_id, group) in enumerate(groups):
-            verdict = redacted_verdicts[index] if redacted_verdicts is not None else None
+            verdict = group_verdicts[index]
             if multi_group:
+                label = f"Failure {_failure_group_label(failure_id)} ({_candidate_count(len(group))})"
                 if verdict is not None:
-                    console.print(
-                        f"Failure {failure_id} ({len(group)} candidates) -- judge verdict: {_decisive_note(verdict)}"
-                    )
+                    console.print(f"{label} -- judge verdict: {_decisive_note(verdict)}")
                 else:
-                    console.print(f"Failure {failure_id} ({len(group)} candidates)")
+                    console.print(label)
             elif verdict is not None:
                 console.print(f"Judge verdict for this run: {_decisive_note(verdict)}")
 

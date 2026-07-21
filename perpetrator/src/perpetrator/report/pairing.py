@@ -9,6 +9,31 @@ from perpetrator.detectors.candidates import candidate_id
 from perpetrator.models import JudgedCandidate, JudgeVerdict, RootCauseHypothesis
 
 
+def align_verdicts_with_groups(
+    groups: list[tuple[str | None, list[RootCauseHypothesis]]],
+    verdicts: list[JudgeVerdict] | None,
+) -> list[JudgeVerdict | None]:
+    """One verdict per group_by_failure group, aligned 1:1 by position --
+    cli.py's _run_judge builds `verdicts` from this exact group_by_failure
+    order, so verdicts[i] is always group[i]'s own verdict. verdicts=None
+    means --deep never ran: every group gets None.
+
+    A length mismatch used to fail two different ways depending on the
+    caller: terminal.py indexed straight into the list and raised a bare
+    IndexError; json_report.py used zip(), which silently drops the
+    trailing group instead while judge_ran stayed True -- a report that
+    quietly omits a failure group. Both renderers now call this and get
+    the same loud failure instead."""
+    if verdicts is None:
+        return [None] * len(groups)
+    if len(verdicts) != len(groups):
+        raise ValueError(
+            f"judge_verdicts has {len(verdicts)} entries but there are {len(groups)} "
+            "failure groups from group_by_failure; verdicts must align 1:1 with groups"
+        )
+    return verdicts
+
+
 @dataclass
 class CandidateWithVerdict:
     candidate: RootCauseHypothesis

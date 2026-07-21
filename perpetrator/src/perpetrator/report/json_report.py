@@ -10,10 +10,10 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from perpetrator.detectors import MergeResult
-from perpetrator.detectors.candidates import group_by_failure
+from perpetrator.detectors.candidates import candidate_id, group_by_failure
 from perpetrator.models import JudgedCandidate, JudgeVerdict, RootCauseHypothesis
 from perpetrator.redact.boundary import redact_hypotheses, redact_report_config, redact_verdict
-from perpetrator.report.pairing import pair_candidates
+from perpetrator.report.pairing import CandidateWithVerdict, align_verdicts_with_groups, pair_candidates
 
 REPORT_SCHEMA_VERSION = 2
 
@@ -59,15 +59,26 @@ def render_json(
         [redact_verdict(v) for v in judge_verdicts] if judge_verdicts is not None else None
     )
 
-    pairs = pair_candidates(corruption_candidates, redacted_verdicts)
+    # Paired per group, not over the flat candidate list against every
+    # verdict merged together: verdicts[i] is documented (cli.py's
+    # _run_judge) to be group[i]'s own verdict only, and terminal.py already
+    # reads it that way. A verdict whose .ranked names a candidate_id from a
+    # DIFFERENT group is a judge error, not something to honour -- pairing
+    # per group is what makes both renderers agree on the same input.
+    groups = group_by_failure(corruption_candidates)
+    group_verdicts = align_verdicts_with_groups(groups, redacted_verdicts)
+    pairs_by_id: dict[str, CandidateWithVerdict] = {
+        candidate_id(pair.candidate): pair
+        for (_failure_id, group), verdict in zip(groups, group_verdicts)
+        for pair in pair_candidates(group, [verdict] if verdict is not None else None)
+    }
     candidate_reports = [
-        CorruptionCandidateReport(candidate=p.candidate, judged=p.judged) for p in pairs
+        CorruptionCandidateReport(candidate=c, judged=pairs_by_id[candidate_id(c)].judged)
+        for c in corruption_candidates
     ]
 
     # The failure_event_id per group comes from the candidates (group_by_failure),
-    # never from the verdict -- JudgeVerdict carries no failure field. Zipped
-    # against redacted_verdicts because _run_judge builds that list from this
-    # exact same group_by_failure(candidates) call, in the same order.
+    # never from the verdict -- JudgeVerdict carries no failure field.
     group_reports = [
         JudgeGroupReport(
             failure_event_id=failure_id,
@@ -75,9 +86,8 @@ def render_json(
             abstention_reason=verdict.abstention_reason,
             model=verdict.model,
         )
-        for (failure_id, _group), verdict in zip(
-            group_by_failure(corruption_candidates), redacted_verdicts or []
-        )
+        for (failure_id, _group), verdict in zip(groups, group_verdicts)
+        if verdict is not None
     ]
 
     return ReportJSON(

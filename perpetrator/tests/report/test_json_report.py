@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from perpetrator.detectors import MergeResult
 from perpetrator.models import Evidence, JudgedCandidate, JudgeVerdict, RootCauseHypothesis
 from perpetrator.report.json_report import REPORT_SCHEMA_VERSION, ReportJSON, render_json
@@ -103,3 +105,61 @@ def test_same_input_produces_byte_identical_json():
     first = render_json(merge_result).model_dump_json()
     second = render_json(merge_result).model_dump_json()
     assert first == second
+
+
+def _corruption_hypothesis_with_failure(source: str, recipient: str, failure: str) -> RootCauseHypothesis:
+    return RootCauseHypothesis(
+        chain=[source, recipient, failure],
+        failure_type="context_corruption",
+        confidence=0.6,
+        narrative=f"Handoff {source}->{recipient} lost content.",
+        evidence=[
+            Evidence(event_id=source, quote="the lost part", field="lost_content"),
+            Evidence(event_id=failure, quote="status=fail", field="outcome"),
+        ],
+        detector="D2",
+    )
+
+
+def test_verdict_count_mismatch_raises_value_error_naming_both_counts():
+    """Review finding 1: render_json used to zip(groups, verdicts), which
+    silently drops the trailing group when verdicts is shorter -- and
+    judge_ran stayed True, so a consumer had no way to tell a group's
+    verdict was quietly dropped from a group that was never judged."""
+    candidate_a = _corruption_hypothesis_with_failure("src_a", "dst_a", "boom_a")
+    candidate_b = _corruption_hypothesis_with_failure("src_b", "dst_b", "boom_b")
+    verdict_a = JudgeVerdict(ranked=[], decisive=True, model="m")
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate_a, candidate_b])
+    with pytest.raises(ValueError, match="1.*2|2.*1"):
+        render_json(result, judge_verdicts=[verdict_a])
+
+
+def test_verdict_ranking_a_candidate_outside_its_own_group_is_not_honoured():
+    """Review finding 3: render_json used to merge every verdict's .ranked
+    into one candidate_id -> JudgedCandidate map before pairing, so a
+    verdict that (by judge error) named a candidate_id from a DIFFERENT
+    group would still get honoured here -- while terminal.py, which pairs
+    each group against only its own verdict, would correctly show that
+    candidate as unranked. The two renderers must not disagree about the
+    same input; the per-group reading is correct because verdicts[i] is
+    documented (cli.py's _run_judge) to be group[i]'s own verdict only."""
+    candidate_a = _corruption_hypothesis_with_failure("src_a", "dst_a", "boom_a")
+    candidate_b = _corruption_hypothesis_with_failure("src_b", "dst_b", "boom_b")
+    verdict_a = JudgeVerdict(
+        ranked=[
+            JudgedCandidate(
+                candidate_id="src_b->dst_b", rank=1, semantic_relevance=0.9, reasoning="leaked from group a"
+            )
+        ],
+        decisive=True,
+        model="m",
+    )
+    verdict_b = JudgeVerdict(ranked=[], decisive=False, abstention_reason="ambiguous", model="m")
+    result = render_json(
+        MergeResult(loop_findings=[], corruption_candidates=[candidate_a, candidate_b]),
+        judge_verdicts=[verdict_a, verdict_b],
+    )
+    candidate_b_report = next(
+        r for r in result.corruption_candidates if r.candidate.chain[:2] == ["src_b", "dst_b"]
+    )
+    assert candidate_b_report.judged is None
