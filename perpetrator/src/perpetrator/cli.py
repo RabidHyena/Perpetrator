@@ -89,7 +89,13 @@ def analyze(
         None, "--output", help="Write the report to this file instead of stdout"
     ),
 ) -> None:
-    parse_result = parse_trace_file(trace)
+    try:
+        parse_result = parse_trace_file(trace)
+    except ValueError as exc:
+        # Ingest raises this for a file-level format problem (neither one JSON
+        # document nor JSONL). Per-span failures never reach here -- those are
+        # already collected into ParseResult.warnings.
+        raise typer.BadParameter(str(exc)) from exc
     events = parse_result.events
     events = apply_outcome_policy(events, _combined_outcome_policy)
     events = apply_transfer_policy(events, langgraph_transfer_policy)

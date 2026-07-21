@@ -27,12 +27,34 @@ class ParseResult:
 
 
 def _load_spans(path: Path) -> list[dict]:
+    """Both shapes an OTLP export arrives in: ONE JSON document (which a
+    formatter or an editor may have spread over many lines) and JSONL (one
+    document per line). The whole-file attempt comes first because a
+    single-line JSONL file is a valid document either way -- so this only
+    changes the multi-line-document case, which used to die on line 2 with a
+    raw orjson traceback out of `perp analyze`. A file that is neither raises
+    ValueError, which cli.py turns into a parameter error rather than a stack
+    trace."""
+    text = path.read_text(encoding="utf-8")
+    try:
+        payloads = [orjson.loads(text)]
+    except orjson.JSONDecodeError:
+        payloads = []
+        for number, line in enumerate(text.splitlines(), start=1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                payloads.append(orjson.loads(line))
+            except orjson.JSONDecodeError as exc:
+                raise ValueError(
+                    f"{path}: not one JSON document, and line {number} is not valid JSONL either ({exc})"
+                ) from exc
+
     spans = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        payload = orjson.loads(line)
+    for payload in payloads:
+        if not isinstance(payload, dict):
+            raise ValueError(f"{path}: expected an OTLP object with 'resourceSpans', got {type(payload).__name__}")
         for resource_span in payload.get("resourceSpans", []):
             for scope_span in resource_span.get("scopeSpans", []):
                 spans.extend(scope_span.get("spans", []))

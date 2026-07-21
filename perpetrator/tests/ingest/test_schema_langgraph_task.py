@@ -149,3 +149,17 @@ def test_parse_trace_file_reads_the_real_command_probe_trace():
     result = parse_trace_file(COMMAND_PROBE_TRACE)
     agents = {e.agent for e in result.events}
     assert agents == {"node_a", "node_b", "node_c"}
+
+
+def test_absent_task_status_is_not_a_failure():
+    # detect() gates on gen_ai.task.input/output and never on gen_ai.task.status,
+    # so a span without that attribute must not become status="error" -- which
+    # would make it a downstream-failure target for D2 on no evidence at all.
+    span = _span("execute_task writer_node", {"gen_ai.task.output": '{"outputs": {"draft": "hello"}}'})
+    assert detect(span) is True
+    assert build_event(span, {}, "t1").status == "ok"
+
+
+def test_explicit_non_success_task_status_is_still_a_failure():
+    span = _span("execute_task writer_node", {"gen_ai.task.output": '{"outputs": {"draft": "hello"}}', "gen_ai.task.status": "error"})
+    assert build_event(span, {}, "t1").status == "error"

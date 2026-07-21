@@ -115,6 +115,7 @@ def build_event(span: dict, by_id: dict[str, dict], trace_id: str) -> Event | No
     if _TASK_INPUT_KEY not in attrs and _TASK_OUTPUT_KEY not in attrs:
         return None
 
+    task_status = attrs.get(_TASK_STATUS_KEY)
     input_content = _task_payload(attrs.get(_TASK_INPUT_KEY, ""), "inputs")
     output_content = _task_payload(attrs.get(_TASK_OUTPUT_KEY, ""), "outputs")
 
@@ -140,6 +141,13 @@ def build_event(span: dict, by_id: dict[str, dict], trace_id: str) -> Event | No
         tokens_in=None,
         tokens_out=None,
         cost_usd=None,
-        status="ok" if attrs.get(_TASK_STATUS_KEY) == "success" else "error",
+        # An ABSENT status attribute is not a failure. detect() above gates on
+        # gen_ai.task.input/output, never on gen_ai.task.status, so a span that
+        # simply doesn't carry it used to land here as status="error" -- which
+        # makes it a downstream-failure target for D2 (_is_failure reads
+        # status != "ok") on no evidence at all. schema_v1 defaults the same
+        # field to "ok" for the same reason. Only an explicitly-reported
+        # non-success status is an error.
+        status="ok" if task_status in (None, "success") else "error",
         attrs=attrs,
     )
