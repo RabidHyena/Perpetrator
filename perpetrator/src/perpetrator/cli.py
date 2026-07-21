@@ -175,25 +175,46 @@ def _build_judge_client(
     return OpenAICompatJudgeClient(custom_base_url, custom_model, custom_env), custom_model
 
 
+_FAILURE_EVIDENCE_FIELDS = ("status", "outcome")
+
+
 def _generic_failure_description(candidates: list[RootCauseHypothesis]) -> str:
     """The only failure-description source generically available for an
     arbitrary trace: D2 always attaches a status/outcome Evidence entry to
     the failure event each candidate reaches (context_corruption.py).
     Thinner than a bespoke checker's free-text explanation, but honest --
-    it's the only thing every D2 candidate carries, on any trace."""
-    failure_ids = {c.chain[-1] for c in candidates}
-    if len(failure_ids) > 1:
+    it's the only thing every D2 candidate carries, on any trace.
+
+    The failure event is read off that Evidence entry, NOT off chain[-1].
+    merge_hypotheses concatenates the chains of a merged group
+    (detectors/merge.py), so a merged candidate's last chain element is
+    whatever its last component happened to contribute -- routinely not a
+    failure event at all. Measured on week2-run-10-jobqueue.json: 3 distinct
+    failures across D2's raw candidates, every one a real failure; after
+    merge, 10 distinct chain tails, 11 of 23 of them not failing events --
+    which made this refuse --deep on a trace it should have accepted, and
+    could otherwise have handed the judge a description of the wrong event.
+    Evidence survives merge as a deduped set, so every component's failure
+    entry is still readable here."""
+    failures = {
+        e.event_id: e.quote
+        for c in candidates
+        for e in c.evidence
+        if e.field in _FAILURE_EVIDENCE_FIELDS
+    }
+    if len(failures) > 1:
         raise typer.BadParameter(
             f"--deep currently supports one shared downstream failure per run; "
-            f"found {len(failure_ids)} distinct failures among the corruption candidates. "
+            f"found {len(failures)} distinct failures among the corruption candidates. "
             "This trace shape is untested -- rerun without --deep."
         )
-    failure_id = next(iter(failure_ids))
-    for c in candidates:
-        for e in c.evidence:
-            if e.event_id == failure_id and e.field in ("status", "outcome"):
-                return e.quote
-    return f"Event {failure_id} reached a failure state."
+    if not failures:
+        # No D2 candidate can reach here (context_corruption.py always cites
+        # the failure), so this covers only a future third-party detector
+        # whose candidates omit it -- say so rather than invent a failure.
+        return "No candidate carries a failure Evidence entry describing the downstream failure."
+    ((failure_id, quote),) = failures.items()
+    return quote or f"Event {failure_id} reached a failure state."
 
 
 def _run_judge(

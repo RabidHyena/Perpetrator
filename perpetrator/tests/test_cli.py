@@ -398,3 +398,55 @@ def test_missing_optional_provider_sdk_fails_cleanly_not_with_a_traceback(monkey
     combined = str(result.output) + str(result.exception)
     assert "deep-anthropic" in combined, "the error must name the extra to install"
     assert "pip install" in combined
+
+
+def _d2_candidate(source: str, recipient: str, failure: str, tail: list[str] | None = None):
+    """A D2-shaped hypothesis: chain = [source] + path(recipient -> failure),
+    with `tail` standing in for the extra events merge_hypotheses concatenates
+    onto a merged group's chain."""
+    from perpetrator.models import Evidence, RootCauseHypothesis
+
+    return RootCauseHypothesis(
+        chain=[source, recipient, failure] + (tail or []),
+        failure_type="context_corruption",
+        confidence=0.5,
+        narrative="n",
+        evidence=[
+            Evidence(event_id=source, quote="carried", field="outputs"),
+            Evidence(event_id=failure, quote="status=ok outcome=failure", field="outcome"),
+            Evidence(event_id=source, quote="the lost part", field="lost_content"),
+        ],
+        detector="context_corruption",
+    )
+
+
+def test_failure_description_reads_the_failure_evidence_not_the_chain_tail():
+    """merge_hypotheses concatenates chains, so a merged candidate's last chain
+    element is routinely not a failure event. Measured on
+    week2-run-10-jobqueue.json: 3 real failures before merge, 10 distinct chain
+    tails after -- which made --deep refuse a trace it should have accepted."""
+    from perpetrator.cli import _generic_failure_description
+
+    merged_shaped = _d2_candidate("src", "recipient", "boom", tail=["other_src", "other_recipient"])
+    assert merged_shaped.chain[-1] != "boom"  # the shape that used to be misread
+
+    assert _generic_failure_description([merged_shaped]) == "status=ok outcome=failure"
+
+
+def test_failure_description_still_refuses_genuinely_distinct_failures():
+    from perpetrator.cli import _generic_failure_description
+
+    candidates = [_d2_candidate("s1", "r1", "boom_one"), _d2_candidate("s2", "r2", "boom_two")]
+    with pytest.raises(Exception, match="2 distinct failures"):
+        _generic_failure_description(candidates)
+
+
+def test_failure_description_does_not_invent_a_failure_when_none_is_cited():
+    from perpetrator.cli import _generic_failure_description
+    from perpetrator.models import RootCauseHypothesis
+
+    uncited = RootCauseHypothesis(
+        chain=["a", "b"], failure_type="context_corruption", confidence=0.5,
+        narrative="n", evidence=[], detector="third_party",
+    )
+    assert "No candidate carries a failure Evidence entry" in _generic_failure_description([uncited])
