@@ -37,7 +37,14 @@ def _render_loop_finding(h: RootCauseHypothesis) -> Panel:
 def _render_corruption_candidate(pair: CandidateWithVerdict, verdict_present: bool) -> Panel:
     c = pair.candidate
     lines = [
-        f"handoff: {c.chain[0]} -> {c.chain[-1]}",
+        # chain[1], not chain[-1]: D2 builds chain = [source] + path(recipient
+        # -> failure) (context_corruption.py), so the recipient is the SECOND
+        # element and the last one is the downstream failure -- a different
+        # event entirely on any chain longer than two (all 23 candidates on
+        # week2-run-10-jobqueue.json, chains 10-15 long). Same two elements
+        # detectors/candidates.py:candidate_id keys the judge's verdict on, so
+        # what is printed and what is paired cannot describe different hops.
+        f"handoff: {c.chain[0]} -> {c.chain[1]}",
         f"lost content: {lost_content_of(c)}",
         f"confidence: {c.confidence:.2f}",
     ]

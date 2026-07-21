@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from perpetrator.detectors import MergeResult
+from perpetrator.detectors.candidates import candidate_id
 from perpetrator.models import Evidence, JudgedCandidate, JudgeVerdict, RootCauseHypothesis
 from perpetrator.report.terminal import render_terminal
 
@@ -82,3 +83,25 @@ def test_corruption_candidate_unranked_by_a_run_deep():
     result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
     out = render_terminal(result, judge_verdict=verdict)
     assert "did not evaluate this specific candidate" in out
+
+
+def test_handoff_line_names_the_recipient_not_the_downstream_failure():
+    """D2 builds chain = [source] + path(recipient -> failure), so on any chain
+    longer than two the last element is the FAILURE, not the handoff's
+    recipient. Printing chain[-1] there mislabelled every candidate on every
+    real trace with an indirect failure."""
+    candidate = _corruption_hypothesis().model_copy(
+        update={"chain": ["researcher", "checker", "reviewer", "final_qa"]}
+    )
+    out = render_terminal(MergeResult(loop_findings=[], corruption_candidates=[candidate]))
+    assert "handoff: researcher -> checker" in out
+    assert "handoff: researcher -> final_qa" not in out
+
+
+def test_handoff_line_agrees_with_the_id_the_judge_verdict_is_paired_on():
+    candidate = _corruption_hypothesis().model_copy(
+        update={"chain": ["researcher", "checker", "reviewer", "final_qa"]}
+    )
+    out = render_terminal(MergeResult(loop_findings=[], corruption_candidates=[candidate]))
+    source, _, target = candidate_id(candidate).partition("->")
+    assert f"handoff: {source} -> {target}" in out
