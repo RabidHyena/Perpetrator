@@ -119,3 +119,23 @@ def test_find_background_respects_explicit_roles_override():
     index = find_background(events, shingle_size=20, min_event_count=3, roles=("user",))
     inner_shingle = _BROADCAST[15:35]
     assert index.is_background_block(inner_shingle)
+
+
+def test_strip_background_memo_does_not_change_results_or_index_equality():
+    """strip_background caches per text (an index is never mutated after
+    find_background builds it). The cache must be invisible: same answer on
+    every call, and two indexes with the same shingles still compare equal
+    even when only one of them has stripped anything."""
+    events = [
+        _make_event("e1", "prefix-one " + _BROADCAST),
+        _make_event("e2", "prefix-two-longer " + _BROADCAST),
+        _make_event("e3", "p3 " + _BROADCAST),
+    ]
+    index = find_background(events, shingle_size=20, min_event_count=3)
+    untouched = find_background(events, shingle_size=20, min_event_count=3)
+
+    text = "variable head " + _BROADCAST + " variable tail"
+    first = index.strip_background(text)
+    assert index.strip_background(text) == first
+    assert untouched.strip_background(text) == first
+    assert index == untouched

@@ -13,6 +13,13 @@ class BackgroundIndex:
     background_shingles: set[str] = field(default_factory=set)
     shingle_size: int = 20
     roles: tuple[str, ...] = DEFAULT_SUPPRESSIBLE_ROLES
+    # Memo for strip_background, which is pure in (self, text) -- an index is
+    # never mutated after find_background builds it. Extraction pairs each
+    # event with up to depth_window predecessors (extraction/pruning.py), so
+    # the same payload text is stripped ~depth_window times per index, over a
+    # per-character Python scan. Excluded from __eq__/__repr__ so two indexes
+    # with the same shingles stay equal regardless of what each has cached.
+    _stripped: dict[str, str] = field(default_factory=dict, compare=False, repr=False)
 
     def is_background_block(self, shingle: str) -> bool:
         return shingle in self.background_shingles
@@ -32,13 +39,18 @@ class BackgroundIndex:
         ever appeared in a non-suppressible role (e.g. a broadcast handoff
         payload living in "user" messages), because such text's shingles
         were never added to the background set in the first place."""
+        cached = self._stripped.get(text)
+        if cached is not None:
+            return cached
         covered = [False] * len(text)
         for i in range(0, len(text) - self.shingle_size + 1):
             shingle = text[i : i + self.shingle_size]
             if shingle in self.background_shingles:
                 for j in range(i, i + self.shingle_size):
                     covered[j] = True
-        return "".join(ch for ch, is_covered in zip(text, covered) if not is_covered)
+        stripped = "".join(ch for ch, is_covered in zip(text, covered) if not is_covered)
+        self._stripped[text] = stripped
+        return stripped
 
 
 def find_background(
