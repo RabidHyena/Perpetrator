@@ -1,3 +1,18 @@
 __pycache__/
 *.pyc
 .venv/
+
+# --- caches / build artifacts ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# --- secrets: never commit, no exceptions ---
+.env
+.env.*
+!.env.example
+
+# --- agent/tooling working dirs (may contain raw logs and live keys) ---
+.superpowers/
+.claude/
