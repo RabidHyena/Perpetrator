@@ -105,8 +105,10 @@ def analyze(
 
     judge_verdicts: list[JudgeVerdict] | None = None
     if deep and merged.corruption_candidates:
+        events_by_id = {e.id: e for e in events}
         judge_verdicts = _run_judge(
             merged.corruption_candidates, judge_provider, judge_base_url, judge_model, judge_key_env,
+            events_by_id=events_by_id,
         )
 
     if json_output:
@@ -182,26 +184,44 @@ def _build_judge_client(
     return OpenAICompatJudgeClient(custom_base_url, custom_model, custom_env), custom_model
 
 
-def _generic_failure_description(failure_id: str | None, group: list[RootCauseHypothesis]) -> str:
-    """The only failure-description source generically available for an
-    arbitrary trace: D2 always attaches a status/outcome Evidence entry to
-    the failure event each candidate reaches (context_corruption.py).
-    Thinner than a bespoke checker's free-text explanation, but honest --
-    it's the only thing every D2 candidate carries, on any trace.
+# Bound applied to the failing event's own output text before it enters the
+# judge prompt. Matches context_corruption.py's lost_content truncation
+# (detectors/context_corruption.py:184) -- the judge compares the MEANING of
+# lost content against what the failure was about (deep/prompt.py), so both
+# sides of that comparison are bounded alike rather than one dwarfing the
+# other.
+FAILURE_TEXT_MAX_CHARS = 2000
+
+
+def _generic_failure_description(
+    failure_id: str | None,
+    group: list[RootCauseHypothesis],
+    events_by_id: dict[str, Event] | None = None,
+) -> str:
+    """The failing event's own output describes the failure -- true for any
+    framework, not just this corpus (measured: on
+    week2-fix-4-wordcount-inject.json the failing event's output already
+    holds a rich error_summary/report; task-failuretext-brief.md). Read off
+    `events_by_id` (built by `analyze` from the trace it already parsed --
+    never re-parsed, never a global) rather than D2's Evidence, and truncated
+    to FAILURE_TEXT_MAX_CHARS.
+
+    Falls back to D2's status/outcome Evidence quote -- today's only
+    generically-available description -- when no lookup was given, the
+    failure event id isn't in it, or its output text is empty. That quote is
+    thin (the literal `status=X outcome=Y`) but honest: it is the one thing
+    every D2 candidate carries, on any trace, so it remains the answer for a
+    failure event this function cannot read text from.
 
     Operates on ONE group already partitioned by failure_event_id_of
     (detectors/candidates.py:group_by_failure) -- failure_id is that group's
-    key, group its candidates. The failure event is read off the Evidence
-    entry whose event_id matches failure_id, NOT off chain[-1].
+    key, group its candidates. The fallback's Evidence lookup deliberately
+    reads the entry whose event_id matches failure_id, NOT chain[-1]:
     merge_hypotheses concatenates the chains of a merged group
     (detectors/merge.py), so a merged candidate's last chain element is
     whatever its last component happened to contribute -- routinely not a
-    failure event at all. Measured on week2-run-10-jobqueue.json: 3 distinct
-    failures across D2's raw candidates, every one a real failure; after
-    merge, 10 distinct chain tails, 11 of 23 of them not failing events --
-    which used to make a single-description version of this refuse --deep on
-    a trace it should have accepted. Evidence survives merge as a deduped
-    set, so every component's failure entry is still readable here.
+    failure event at all. Evidence survives merge as a deduped set, so every
+    component's failure entry is still readable here regardless.
 
     Grouping by failure (Task 1) means two distinct failures never reach
     this function together -- each call sees only the group that shares
@@ -211,6 +231,14 @@ def _generic_failure_description(failure_id: str | None, group: list[RootCauseHy
         # the failure), so this covers only a future third-party detector
         # whose candidates omit it -- say so rather than invent a failure.
         return "No candidate carries a failure Evidence entry describing the downstream failure."
+
+    if events_by_id is not None:
+        failing_event = events_by_id.get(failure_id)
+        if failing_event is not None:
+            text = failing_event.outputs.flat_text()
+            if text:
+                return text[:FAILURE_TEXT_MAX_CHARS]
+
     for c in group:
         for e in c.evidence:
             if e.field in FAILURE_EVIDENCE_FIELDS and e.event_id == failure_id:
@@ -224,12 +252,22 @@ def _run_judge(
     base_url: str | None,
     model: str | None,
     key_env: str | None,
+    events_by_id: dict[str, Event] | None = None,
 ) -> list[JudgeVerdict]:
     """Judges each D2 failure group independently (Task 2). Measured over the
     project's corpus: the old one-description-per-run refusal fired on 10 of
     10 traces that produce candidates -- --deep was executable on exactly one
     synthetic demo fixture. Grouping first (group_by_failure) removes the
     refusal entirely instead of loosening it.
+
+    events_by_id resolves each group's failure_id to its Event, so
+    _generic_failure_description can read the failing event's own output
+    text instead of D2's content-free status=/outcome= Evidence quote
+    (task-failuretext-brief.md). `analyze` always passes it (built from the
+    events it already parsed). Defaults to None so an existing caller with no
+    Event lookup at hand -- datasets/noob-corpus-v1/measure_judge_top1.py,
+    out of this task's scope -- keeps working unmodified, degraded to the
+    old status=/outcome= fallback rather than broken.
 
     The client is built once and a single cache dict is shared across every
     group's judge_candidates call, so two groups that happen to produce an
@@ -259,7 +297,11 @@ def _run_judge(
     cache: dict[str, str] = {}
     return [
         judge_candidates(
-            group, _generic_failure_description(failure_id, group), client, cache=cache, model=resolved_model
+            group,
+            _generic_failure_description(failure_id, group, events_by_id),
+            client,
+            cache=cache,
+            model=resolved_model,
         )
         for failure_id, group in group_by_failure(candidates)
     ]

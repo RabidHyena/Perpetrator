@@ -530,3 +530,105 @@ def test_multi_failure_corpus_trace_no_longer_raises_and_reports_one_verdict_per
     parsed = json.loads(result.output)
     assert len(calls) == 2
     assert len(parsed["judge_verdicts"]) == 2
+
+
+# --- Task: give the judge the real failure text, not status=/outcome= ---
+#
+# Measured (task-failuretext-brief.md): on week2-fix-4-wordcount-inject.json,
+# the judge's own abstention_reason named the old "status=ok outcome=failure"
+# description as the reason it could not isolate a candidate -- content-free,
+# even though the failing event's own output already holds a rich
+# error_summary/report. This section makes _generic_failure_description read
+# that text instead.
+
+def test_run_judge_passes_the_failing_events_own_output_into_the_prompt(monkeypatch):
+    calls = []
+
+    class _CountingClient:
+        def complete(self, prompt: str) -> str:
+            calls.append(prompt)
+            return '{"ranked": [], "decisive": false, "abstention_reason": "stub"}'
+
+    monkeypatch.setattr(cli_module, "_build_judge_client", lambda *a, **kw: (_CountingClient(), "test-model"))
+
+    events = parse_trace_file(CORPUS_TWO_FAILURE_TRACE).events
+    events = apply_outcome_policy(events, cli_module._combined_outcome_policy)
+    events = apply_transfer_policy(events, langgraph_transfer_policy)
+    graph = build_graph(events, extract_handoffs(events))
+    merged = merge_hypotheses(LoopDetector().detect(graph) + ContextCorruptionDetector().detect(graph))
+    events_by_id = {e.id: e for e in events}
+
+    cli_module._run_judge(
+        merged.corruption_candidates, "nvidia", None, None, None, events_by_id=events_by_id,
+    )
+
+    assert len(calls) == 2
+    assert all("status=ok outcome=failure" not in p for p in calls), (
+        "the old content-free description must no longer be what the judge sees"
+    )
+    assert any("Docker start error" in p for p in calls), (
+        "the failing event's own output text (error_summary) must reach the prompt"
+    )
+
+
+def test_failure_description_uses_the_failing_events_own_output_text():
+    from perpetrator.cli import _generic_failure_description
+
+    events = parse_trace_file(CORPUS_TWO_FAILURE_TRACE).events
+    events = apply_outcome_policy(events, cli_module._combined_outcome_policy)
+    events = apply_transfer_policy(events, langgraph_transfer_policy)
+    graph = build_graph(events, extract_handoffs(events))
+    merged = merge_hypotheses(LoopDetector().detect(graph) + ContextCorruptionDetector().detect(graph))
+    events_by_id = {e.id: e for e in events}
+
+    from perpetrator.detectors.candidates import group_by_failure
+
+    failure_id, group = group_by_failure(merged.corruption_candidates)[0]
+
+    description = _generic_failure_description(failure_id, group, events_by_id)
+
+    assert description != "status=ok outcome=failure"
+    assert description == events_by_id[failure_id].outputs.flat_text()[:2000]
+
+
+def test_failure_description_falls_back_to_status_outcome_when_event_output_is_empty():
+    from perpetrator.models import Event, Evidence, Payload, RootCauseHypothesis
+
+    from perpetrator.cli import _generic_failure_description
+
+    empty_output_event = Event(
+        id="boom", trace_id="t", parent_id=None, agent="checker", kind="tool_call",
+        t_start="2024-01-01T00:00:00Z", t_end="2024-01-01T00:00:01Z",
+        inputs=Payload(), outputs=Payload(), tokens_in=None, tokens_out=None,
+        cost_usd=None, status="ok", outcome="failure",
+    )
+    group = [RootCauseHypothesis(
+        chain=["src", "recipient", "boom"], failure_type="context_corruption", confidence=0.5,
+        narrative="n",
+        evidence=[Evidence(event_id="boom", quote="status=ok outcome=failure", field="outcome")],
+        detector="context_corruption",
+    )]
+
+    assert _generic_failure_description("boom", group, {"boom": empty_output_event}) == "status=ok outcome=failure"
+    # Unknown event id (no events_by_id entry at all) falls back the same way.
+    assert _generic_failure_description("boom", group, {}) == "status=ok outcome=failure"
+    # No lookup available at all (default) -- today's behaviour, unchanged.
+    assert _generic_failure_description("boom", group) == "status=ok outcome=failure"
+
+
+def test_failure_description_truncates_to_the_documented_bound():
+    from perpetrator.models import Event, Payload, PayloadMessage
+
+    from perpetrator.cli import FAILURE_TEXT_MAX_CHARS, _generic_failure_description
+
+    long_text = "x" * (FAILURE_TEXT_MAX_CHARS + 500)
+    failing_event = Event(
+        id="boom", trace_id="t", parent_id=None, agent="checker", kind="tool_call",
+        t_start="2024-01-01T00:00:00Z", t_end="2024-01-01T00:00:01Z",
+        inputs=Payload(), outputs=Payload(messages=[PayloadMessage(role="tool", content=long_text)]),
+        tokens_in=None, tokens_out=None, cost_usd=None, status="ok", outcome="failure",
+    )
+
+    description = _generic_failure_description("boom", [], {"boom": failing_event})
+    assert len(description) == FAILURE_TEXT_MAX_CHARS
+    assert description == long_text[:FAILURE_TEXT_MAX_CHARS]
