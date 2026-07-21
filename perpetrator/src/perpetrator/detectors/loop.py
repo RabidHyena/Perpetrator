@@ -92,17 +92,25 @@ def _group_node_visits(events: list[Event], shingle_size: int = DEFAULT_SHINGLE_
 
 
 def _cluster_node_visits(visits: list[NodeVisit], core_similarity_threshold: float) -> list[list[NodeVisit]]:
-    """Groups node-visits into 'same repeating call' clusters: same agent AND
-    same kind (cheap partition, avoids ever comparing unrelated agents'
-    content) AND core_similarity above threshold within that partition
-    (networkx connected-components over a similarity graph -- reuses the
-    dependency already added for Graph Builder in Task 1)."""
-    by_agent_kind: dict[tuple[str | None, str], list[NodeVisit]] = defaultdict(list)
+    """Groups node-visits into 'same repeating call' clusters: same trace AND
+    same agent AND same kind (cheap partition, avoids ever comparing
+    unrelated agents' content) AND core_similarity above threshold within
+    that partition (networkx connected-components over a similarity graph --
+    reuses the dependency already added for Graph Builder in Task 1).
+
+    trace_id is part of the partition for the same reason Extraction's
+    prune_candidates buckets by it (extraction/pruning.py): one agent doing
+    the same thing once in each of two independent runs is not a repeat, and
+    a file holding more than one trace would otherwise let D1 report a 'loop'
+    spanning both. Every trace file in Corpus v1 holds exactly one trace, so
+    this changes no result measured there -- it removes a false positive that
+    a multi-trace export would have produced."""
+    by_partition: dict[tuple[str, str | None, str], list[NodeVisit]] = defaultdict(list)
     for v in visits:
-        by_agent_kind[(v.representative.agent, v.representative.kind)].append(v)
+        by_partition[(v.representative.trace_id, v.representative.agent, v.representative.kind)].append(v)
 
     clusters: list[list[NodeVisit]] = []
-    for group in by_agent_kind.values():
+    for group in by_partition.values():
         g = nx.Graph()
         by_id = {v.representative.id: v for v in group}
         g.add_nodes_from(by_id.keys())

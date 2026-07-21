@@ -77,3 +77,22 @@ def test_entry_path_confidence_is_none_when_ancestry_is_purely_temporal():
     hyps = LoopDetector().detect(graph)
     assert len(hyps) == 1
     assert 0.3 <= hyps[0].confidence <= 0.4  # unaffected by the purely-temporal root->a edge
+
+
+def test_identical_calls_in_two_different_traces_are_not_one_loop():
+    # A file holding two independent runs: each agent does the same thing once.
+    # That is not a repeat, and clustering must not treat it as one -- the same
+    # reason extraction/pruning.py buckets candidate pairs by trace_id.
+    a = _event("a", "qa", 0, user_msg="verdict?")
+    b = _event("b", "qa", 300, user_msg="verdict?").model_copy(update={"trace_id": "t2"})
+    graph = build_graph([a, b], [])
+    assert LoopDetector().detect(graph) == []
+
+
+def test_identical_calls_within_one_trace_still_cluster():
+    # Guard for the test above: the trace_id partition must not have disabled
+    # the detector's actual signal.
+    a = _event("a", "qa", 0, user_msg="verdict?")
+    b = _event("b", "qa", 300, user_msg="verdict?")
+    graph = build_graph([a, b], [])
+    assert len(LoopDetector().detect(graph)) == 1
