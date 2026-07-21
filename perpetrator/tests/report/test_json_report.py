@@ -3,8 +3,10 @@ from __future__ import annotations
 import pytest
 
 from perpetrator.detectors import MergeResult
+from perpetrator.detectors.candidates import candidate_id
 from perpetrator.models import Evidence, JudgedCandidate, JudgeVerdict, RootCauseHypothesis
 from perpetrator.report.json_report import REPORT_SCHEMA_VERSION, ReportJSON, render_json
+from perpetrator.report.terminal import render_terminal
 
 
 def _corruption_hypothesis() -> RootCauseHypothesis:
@@ -163,3 +165,49 @@ def test_verdict_ranking_a_candidate_outside_its_own_group_is_not_honoured():
         r for r in result.corruption_candidates if r.candidate.chain[:2] == ["src_b", "dst_b"]
     )
     assert candidate_b_report.judged is None
+
+
+def test_candidates_sharing_a_candidate_id_across_different_groups_each_get_their_own_groups_judged_entry():
+    """Fix 1: render_json used to key pairs_by_id on candidate_id alone,
+    across ALL groups. Two candidates that were not merged (merge_hypotheses'
+    Jaccard threshold keeps them separate) can still share the same
+    chain[0]->chain[1] handoff while reaching DIFFERENT failures -- the last
+    group processed in the dict comprehension silently overwrote the first
+    candidate's judged entry with the wrong group's verdict. Both groups
+    here rank their own candidate (non-empty .ranked, unlike every other
+    multi-group test in this file), so the id collision actually exercises
+    per-candidate pairing instead of being masked by an always-empty
+    ranked list."""
+    candidate_shared_a = _corruption_hypothesis_with_failure("src", "dst", "boom_a")
+    candidate_unranked = _corruption_hypothesis_with_failure("other", "other2", "boom_a")
+    candidate_shared_b = _corruption_hypothesis_with_failure("src", "dst", "boom_b")
+    assert candidate_id(candidate_shared_a) == candidate_id(candidate_shared_b) == "src->dst"
+
+    verdict_a = JudgeVerdict(
+        ranked=[JudgedCandidate(candidate_id="src->dst", rank=1, semantic_relevance=0.9, reasoning="from group A")],
+        decisive=True,
+        model="m",
+    )
+    verdict_b = JudgeVerdict(
+        ranked=[JudgedCandidate(candidate_id="src->dst", rank=1, semantic_relevance=0.4, reasoning="from group B")],
+        decisive=True,
+        model="m",
+    )
+    merge_result = MergeResult(
+        loop_findings=[], corruption_candidates=[candidate_shared_a, candidate_unranked, candidate_shared_b]
+    )
+
+    result = render_json(merge_result, judge_verdicts=[verdict_a, verdict_b])
+
+    assert result.corruption_candidates[0].judged is not None
+    assert result.corruption_candidates[0].judged.reasoning == "from group A"
+    assert result.corruption_candidates[1].judged is None
+    assert result.corruption_candidates[2].judged is not None
+    assert result.corruption_candidates[2].judged.reasoning == "from group B"
+
+    # terminal.py already pairs per group (it never went through an
+    # id-keyed dict); JSON must agree with it about which candidate is
+    # judged and which is not, and by which group's reasoning.
+    terminal_out = render_terminal(merge_result, judge_verdicts=[verdict_a, verdict_b])
+    assert terminal_out.index("from group A") < terminal_out.index("did not evaluate this specific candidate")
+    assert terminal_out.index("did not evaluate this specific candidate") < terminal_out.index("from group B")

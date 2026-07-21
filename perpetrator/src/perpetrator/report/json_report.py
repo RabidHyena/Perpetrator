@@ -10,7 +10,7 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from perpetrator.detectors import MergeResult
-from perpetrator.detectors.candidates import candidate_id, group_by_failure
+from perpetrator.detectors.candidates import group_by_failure
 from perpetrator.models import JudgedCandidate, JudgeVerdict, RootCauseHypothesis
 from perpetrator.redact.boundary import redact_hypotheses, redact_report_config, redact_verdict
 from perpetrator.report.pairing import CandidateWithVerdict, align_verdicts_with_groups, pair_candidates
@@ -65,16 +65,22 @@ def render_json(
     # reads it that way. A verdict whose .ranked names a candidate_id from a
     # DIFFERENT group is a judge error, not something to honour -- pairing
     # per group is what makes both renderers agree on the same input.
+    #
+    # Concatenating each group's pairs (rather than collecting them into an
+    # id-keyed dict first) matters: two candidates that were not merged
+    # (merge_hypotheses' Jaccard threshold keeps them separate) can still
+    # share the same chain[0]->chain[1] handoff while reaching different
+    # failures, so an id-keyed dict would collapse them and let the last
+    # group processed overwrite an earlier group's judged entry.
     groups = group_by_failure(corruption_candidates)
     group_verdicts = align_verdicts_with_groups(groups, redacted_verdicts)
-    pairs_by_id: dict[str, CandidateWithVerdict] = {
-        candidate_id(pair.candidate): pair
+    all_pairs: list[CandidateWithVerdict] = [
+        pair
         for (_failure_id, group), verdict in zip(groups, group_verdicts)
         for pair in pair_candidates(group, [verdict] if verdict is not None else None)
-    }
+    ]
     candidate_reports = [
-        CorruptionCandidateReport(candidate=c, judged=pairs_by_id[candidate_id(c)].judged)
-        for c in corruption_candidates
+        CorruptionCandidateReport(candidate=pair.candidate, judged=pair.judged) for pair in all_pairs
     ]
 
     # The failure_event_id per group comes from the candidates (group_by_failure),
