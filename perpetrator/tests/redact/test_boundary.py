@@ -1,7 +1,14 @@
 from __future__ import annotations
 
+from perpetrator.detectors.lost_requirements import LostRequirement
 from perpetrator.models import Evidence, JudgedCandidate, JudgeVerdict, RootCauseHypothesis
-from perpetrator.redact.boundary import redact_hypotheses, redact_report_config, redact_verdict
+from perpetrator.redact.boundary import (
+    redact_hypotheses,
+    redact_lost_requirement,
+    redact_lost_requirements,
+    redact_report_config,
+    redact_verdict,
+)
 
 
 def _hypothesis_with_secret() -> RootCauseHypothesis:
@@ -92,3 +99,66 @@ def test_report_config_metadata_is_redacted_too():
     assert "[REDACTED:" in redacted["parsing"]["warnings"][0]
     assert redacted["parsing"]["skipped"] == 1, "non-string metadata must survive untouched"
     assert "nvapi-" in str(config), "input must not be mutated"
+
+
+# --- Task 2: lost-requirements, the same boundary hypotheses already get ---
+
+def test_redact_lost_requirement_strips_secret_shaped_identifier_and_agent_names():
+    """identifier/first_drop_from_agent/first_drop_to_agent are trace-derived
+    text (a regex extraction over the failure's own free text, and an
+    agent name straight off Event.agent) -- they get the same redact_text()
+    pass any other text field crossing this boundary gets."""
+    requirement = LostRequirement(
+        identifier="nvapi-FAKEkeyForTestingOnly1234567890ABCxyz",
+        drop_count=2,
+        first_drop_candidate_id="a->b",
+        first_drop_from_agent="nvapi-FAKEkeyForTestingOnly1234567890ABCxyz",
+        first_drop_to_agent="architect",
+    )
+    redacted = redact_lost_requirement(requirement)
+    assert "nvapi-FAKEkeyForTestingOnly1234567890ABCxyz" not in redacted.identifier
+    assert "[REDACTED:nvidia_key]" in redacted.identifier
+    assert "nvapi-FAKEkeyForTestingOnly1234567890ABCxyz" not in redacted.first_drop_from_agent
+    assert redacted.first_drop_to_agent == "architect"
+
+
+def test_redact_lost_requirement_preserves_structural_fields_and_none_agents():
+    requirement = LostRequirement(
+        identifier="stopwords.py",
+        drop_count=11,
+        first_drop_candidate_id="sa->architect",
+        first_drop_from_agent=None,
+        first_drop_to_agent=None,
+    )
+    redacted = redact_lost_requirement(requirement)
+    assert redacted.drop_count == 11
+    assert redacted.first_drop_candidate_id == "sa->architect"
+    assert redacted.first_drop_from_agent is None
+    assert redacted.first_drop_to_agent is None
+
+
+def test_redact_lost_requirement_does_not_mutate_input():
+    requirement = LostRequirement(
+        identifier="secret nvapi-FAKEkeyForTestingOnly1234567890ABCxyz",
+        drop_count=1, first_drop_candidate_id="a->b",
+        first_drop_from_agent="sa", first_drop_to_agent="architect",
+    )
+    original_identifier = requirement.identifier
+    redact_lost_requirement(requirement)
+    assert requirement.identifier == original_identifier
+
+
+def test_redact_lost_requirements_maps_over_a_list():
+    requirements = [
+        LostRequirement(
+            identifier="cli.py", drop_count=1, first_drop_candidate_id="a->b",
+            first_drop_from_agent="sa", first_drop_to_agent="architect",
+        ),
+        LostRequirement(
+            identifier="nvapi-FAKEkeyForTestingOnly1234567890ABCxyz", drop_count=1,
+            first_drop_candidate_id="c->d", first_drop_from_agent="architect", first_drop_to_agent="qa",
+        ),
+    ]
+    redacted = redact_lost_requirements(requirements)
+    assert redacted[0].identifier == "cli.py"
+    assert "[REDACTED:nvidia_key]" in redacted[1].identifier

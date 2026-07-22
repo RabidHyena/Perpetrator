@@ -14,13 +14,23 @@ from rich.panel import Panel
 
 from perpetrator.detectors import MergeResult
 from perpetrator.detectors.candidates import group_by_failure, lost_content_of
+from perpetrator.detectors.lost_requirements import LostRequirement
 from perpetrator.models import JudgeVerdict, RootCauseHypothesis
-from perpetrator.redact.boundary import redact_hypotheses, redact_verdict
-from perpetrator.report.pairing import CandidateWithVerdict, align_verdicts_with_groups, pair_candidates
+from perpetrator.redact.boundary import redact_hypotheses, redact_lost_requirements, redact_verdict
+from perpetrator.report.pairing import (
+    CandidateWithVerdict,
+    align_lost_requirements_with_groups,
+    align_verdicts_with_groups,
+    pair_candidates,
+)
 
 _JUDGE_CAVEAT = "Semantic judgment by the LLM judge, not a deterministic fact."
-_NO_DEEP_HINT = "--deep not run. Run --deep for causal analysis."
+# Judge demotion (Task 2): a neutral note, not an urging one -- --deep is an
+# optional extra, not something every report is incomplete without.
+_NO_DEEP_HINT = "--deep (optional LLM ranking) was not run."
 _UNRANKED_HINT = "--deep ran, but did not evaluate this specific candidate."
+_EXPERIMENTAL_JUDGE_MARKER = "[EXPERIMENTAL]"
+_NO_IDENTIFIERS_LINE = "Failure text names no identifiers to trace."
 
 
 def _render_loop_finding(h: RootCauseHypothesis) -> Panel:
@@ -49,7 +59,10 @@ def _render_corruption_candidate(pair: CandidateWithVerdict, verdict_present: bo
         f"confidence: {c.confidence:.2f}",
     ]
     if pair.judged is not None:
-        lines.append(f"judge rank {pair.judged.rank}, relevance {pair.judged.semantic_relevance:.2f}:")
+        lines.append(
+            f"{_EXPERIMENTAL_JUDGE_MARKER} judge rank {pair.judged.rank}, "
+            f"relevance {pair.judged.semantic_relevance:.2f}:"
+        )
         lines.append(pair.judged.reasoning)
         lines.append(f"⚠ {_JUDGE_CAVEAT}")
     elif verdict_present:
@@ -76,11 +89,44 @@ def _candidate_count(count: int) -> str:
     return f"{count} candidate" if count == 1 else f"{count} candidates"
 
 
-def render_terminal(merge_result: MergeResult, judge_verdicts: list[JudgeVerdict] | None = None) -> str:
+def _agent_label(agent: str | None) -> str:
+    """An unresolvable source/target event (trace_lost_requirements.py's
+    unknown-event-id case) must render honestly, not silently as the
+    Python literal "None"."""
+    return agent if agent is not None else "(unknown)"
+
+
+def _lost_requirements_block(requirements: list[LostRequirement]) -> str:
+    """Task 2's deterministic tracing section, rendered per failure group
+    BEFORE the candidate panels: one row per traced requirement, or one
+    honest line when the failure's own text named no identifiers at all
+    (empty result is a real, common outcome -- not a bug to hide)."""
+    lines = ["Lost requirements (deterministic)"]
+    if not requirements:
+        lines.append(f"  {_NO_IDENTIFIERS_LINE}")
+    else:
+        for r in requirements:
+            lines.append(
+                f"  {r.identifier:<20}dropped on {r.drop_count} handoff(s); "
+                f"first at {_agent_label(r.first_drop_from_agent)} -> {_agent_label(r.first_drop_to_agent)}"
+            )
+    return "\n".join(lines)
+
+
+def render_terminal(
+    merge_result: MergeResult,
+    judge_verdicts: list[JudgeVerdict] | None = None,
+    lost_requirements: list[list[LostRequirement]] | None = None,
+) -> str:
     loop_findings = redact_hypotheses(merge_result.loop_findings)
     corruption_candidates = redact_hypotheses(merge_result.corruption_candidates)
     redacted_verdicts = (
         [redact_verdict(v) for v in judge_verdicts] if judge_verdicts is not None else None
+    )
+    redacted_lost_requirements = (
+        [redact_lost_requirements(reqs) for reqs in lost_requirements]
+        if lost_requirements is not None
+        else None
     )
 
     # file=io.StringIO(): render_terminal is a pure function, it must never
@@ -109,17 +155,20 @@ def render_terminal(merge_result: MergeResult, judge_verdicts: list[JudgeVerdict
         # order, so verdicts[i] is always group[i]'s own verdict.
         groups = group_by_failure(corruption_candidates)
         group_verdicts = align_verdicts_with_groups(groups, redacted_verdicts)
+        group_lost_requirements = align_lost_requirements_with_groups(groups, redacted_lost_requirements)
         multi_group = len(groups) > 1
         for index, (failure_id, group) in enumerate(groups):
             verdict = group_verdicts[index]
             if multi_group:
                 label = f"Failure {_failure_group_label(failure_id)} ({_candidate_count(len(group))})"
                 if verdict is not None:
-                    console.print(f"{label} -- judge verdict: {_decisive_note(verdict)}")
+                    console.print(f"{_EXPERIMENTAL_JUDGE_MARKER} {label} -- judge verdict: {_decisive_note(verdict)}")
                 else:
                     console.print(label)
             elif verdict is not None:
-                console.print(f"Judge verdict for this run: {_decisive_note(verdict)}")
+                console.print(f"{_EXPERIMENTAL_JUDGE_MARKER} Judge verdict for this run: {_decisive_note(verdict)}")
+
+            console.print(_lost_requirements_block(group_lost_requirements[index]))
 
             pairs = pair_candidates(group, [verdict] if verdict is not None else None)
             for pair in pairs:

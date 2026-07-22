@@ -29,16 +29,17 @@ def test_analyze_terminal_output_matches_reporter_shape():
     assert result.exit_code == 0
     assert "[CANDIDATE] context_corruption" in result.output
     assert "beryllium prism" in result.output
-    assert "--deep not run" in result.output
+    assert "--deep (optional LLM ranking) was not run." in result.output
 
 
 def test_analyze_json_flag_emits_valid_versioned_json():
     result = runner.invoke(app, ["analyze", str(TRACE), "--json"])
     assert result.exit_code == 0
     parsed = json.loads(result.output)
-    assert parsed["schema_version"] == 2
+    assert parsed["schema_version"] == 3
     assert "loop_findings" in parsed
     assert "corruption_candidates" in parsed
+    assert "lost_requirements" in parsed
     assert parsed["judge_ran"] is False
 
 
@@ -86,7 +87,8 @@ def test_deep_flag_uses_injected_client_and_shows_reasoning(monkeypatch):
     assert result.exit_code == 0
     assert "Explains the material composition gap." in result.output
     assert "not a deterministic fact" in result.output
-    assert "--deep not run" not in result.output
+    assert "--deep (optional LLM ranking) was not run." not in result.output
+    assert "[EXPERIMENTAL]" in result.output  # Task 2: judge output is explicitly marked experimental
 
 
 def test_deep_flag_without_api_key_fails_cleanly(monkeypatch):
@@ -230,6 +232,21 @@ def test_no_cli_option_can_ever_receive_a_raw_secret_value():
 FIXTURE = Path(__file__).parent / "fixtures" / "chain_inject_verdict.json"
 
 
+def _lost_requirements_for(merged, events_by_id):
+    """Mirrors cli.py's analyze() exactly, so Gate 1 below is a true parity
+    check of everything analyze() threads into render_terminal -- not just
+    judge_verdicts, now that lost_requirements is threaded too (Task 2)."""
+    from perpetrator.detectors.candidates import group_by_failure
+    from perpetrator.detectors.lost_requirements import trace_lost_requirements
+
+    return [
+        trace_lost_requirements(
+            group, cli_module._generic_failure_description(failure_id, group, events_by_id), events_by_id,
+        )
+        for failure_id, group in group_by_failure(merged.corruption_candidates)
+    ]
+
+
 def test_perp_analyze_without_deep_matches_direct_reporter_call():
     result = runner.invoke(app, ["analyze", str(TRACE)])
     events = parse_trace_file(TRACE).events
@@ -237,7 +254,8 @@ def test_perp_analyze_without_deep_matches_direct_reporter_call():
     events = apply_transfer_policy(events, langgraph_transfer_policy)
     graph = build_graph(events, extract_handoffs(events))
     merged = merge_hypotheses(LoopDetector().detect(graph) + ContextCorruptionDetector().detect(graph))
-    expected = render_terminal(merged)
+    events_by_id = {e.id: e for e in events}
+    expected = render_terminal(merged, lost_requirements=_lost_requirements_for(merged, events_by_id))
     assert result.output.rstrip("\n") == expected.rstrip("\n")
 
 
@@ -254,11 +272,14 @@ def test_perp_analyze_with_deep_matches_direct_reporter_call(monkeypatch):
     events = apply_transfer_policy(events, langgraph_transfer_policy)
     graph = build_graph(events, extract_handoffs(events))
     merged = merge_hypotheses(LoopDetector().detect(graph) + ContextCorruptionDetector().detect(graph))
+    events_by_id = {e.id: e for e in events}
     verdict = _judge_candidates(
         merged.corruption_candidates, recorded["failure_description"],
         _RecordedClient(recorded["raw_response"]), model=recorded["model"],
     )
-    expected = render_terminal(merged, [verdict])
+    expected = render_terminal(
+        merged, [verdict], lost_requirements=_lost_requirements_for(merged, events_by_id),
+    )
     assert result.output.rstrip("\n") == expected.rstrip("\n")
 
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from perpetrator.detectors.candidates import candidate_id
+from perpetrator.detectors.lost_requirements import LostRequirement
 from perpetrator.models import JudgedCandidate, JudgeVerdict, RootCauseHypothesis
 
 
@@ -65,3 +66,33 @@ def pair_candidates(
         CandidateWithVerdict(candidate=c, judged=by_id.get(candidate_id(c)))
         for c in candidates
     ]
+
+
+def align_lost_requirements_with_groups(
+    groups: list[tuple[str | None, list[RootCauseHypothesis]]],
+    lost_requirements: list[list[LostRequirement]] | None,
+) -> list[list[LostRequirement]]:
+    """One traced-requirements list per group_by_failure group, aligned 1:1
+    by position -- cli.py's analyze() builds `lost_requirements` from this
+    exact group_by_failure order (Task 2's default-path tracing pass), so
+    lost_requirements[i] is always group[i]'s own result.
+
+    lost_requirements=None covers a caller that never ran the tracing pass
+    at all (e.g. a test exercising only judge behaviour): every group gets
+    an empty list, the same shape a real "no identifiers traced" result has
+    -- honest because the tracing rule (Task 1) is "no shared identifier
+    found", and "never attempted" renders identically to "attempted, found
+    none" here, unlike --deep which has a real off state of its own
+    (judge_verdicts=None) that must not be conflated with an empty verdict.
+
+    Mirrors align_verdicts_with_groups exactly: a length mismatch is a loud
+    ValueError naming both counts, not a silent zip() drop or bare
+    IndexError."""
+    if lost_requirements is None:
+        return [[] for _ in groups]
+    if len(lost_requirements) != len(groups):
+        raise ValueError(
+            f"lost_requirements has {len(lost_requirements)} entries but there are {len(groups)} "
+            "failure groups from group_by_failure; lost_requirements must align 1:1 with groups"
+        )
+    return lost_requirements

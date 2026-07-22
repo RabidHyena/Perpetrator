@@ -12,17 +12,21 @@ Real `perp analyze --deep` output on an actual trace — a multi-agent LangGraph
 
 ```
 Corruption candidates (unranked set)
-Judge verdict for this run: decisive
+[EXPERIMENTAL] Judge verdict for this run: decisive
+Lost requirements (deterministic)
+  Failure text names no identifiers to trace.
 ┌───────────────────────────────── [CANDIDATE] context_corruption ─────────────────────────────────┐
 │ handoff: eqJFQeSBVN0= -> A7q1eZKnnSo=                                                            │
 │ lost content: IV's optical path uses a beryllium prism                                           │
 │ confidence: 0.82                                                                                 │
-│ judge rank 1, relevance 1.00:                                                                    │
+│ [EXPERIMENTAL] judge rank 1, relevance 1.00:                                                     │
 │ The lost content explicitly states the material composition (beryllium) of a prism in the        │
 │ optical path, directly addressing the missing information that caused the completeness failure.  │
 │ ⚠ Semantic judgment by the LLM judge, not a deterministic fact.                                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+The "Lost requirements" line above is honest, not a gap: this demo trace's failure text describes a physical device in prose ("the Kestrel Mk-IV's laser..."), not code -- Perpetrator's deterministic identifier tracing (snake_case names, dotted filenames) finds nothing to name here. On a real multi-agent coding trace it names the dropped identifier directly, e.g. `stopwords.py dropped on 11 handoff(s); first at sa -> architect` (measured on this project's own injected-failure corpus, `perpetrator/tests/detectors/test_lost_requirements.py`).
 
 This trace is a deliberately injected failure with a known ground truth, verified by differential testing: an identical pipeline run twice, only the injected cut varies — the control run passes, the injection run fails on exactly the cut fact and nothing else. Real production failures aren't staged this cleanly, but this is exactly how Perpetrator explains one when it finds it.
 
@@ -40,11 +44,13 @@ perp analyze path/to/trace.json
 
 ```
 Corruption candidates (unranked set)
+Lost requirements (deterministic)
+  Failure text names no identifiers to trace.
 ┌───────────────────────────────── [CANDIDATE] context_corruption ─────────────────────────────────┐
 │ handoff: eqJFQeSBVN0= -> A7q1eZKnnSo=                                                            │
 │ lost content: IV's optical path uses a beryllium prism                                           │
 │ confidence: 0.82                                                                                 │
-│ ⚠ --deep not run. Run --deep for causal analysis.                                                │
+│ ⚠ --deep (optional LLM ranking) was not run.                                                     │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 

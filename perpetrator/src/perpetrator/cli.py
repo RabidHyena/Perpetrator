@@ -20,6 +20,7 @@ from perpetrator.adapters.langgraph import langgraph_transfer_policy
 from perpetrator.adapters.noob import noob_outcome_policy
 from perpetrator.detectors import ContextCorruptionDetector, LoopDetector, merge_hypotheses
 from perpetrator.detectors.candidates import FAILURE_EVIDENCE_FIELDS, group_by_failure
+from perpetrator.detectors.lost_requirements import LostRequirement, trace_lost_requirements
 from perpetrator.extraction import extract_handoffs
 from perpetrator.graph.builder import build_graph
 from perpetrator.ingest import parse_trace_file
@@ -103,9 +104,20 @@ def analyze(
     graph = build_graph(events, extract_handoffs(events))
     merged = merge_hypotheses(LoopDetector().detect(graph) + ContextCorruptionDetector().detect(graph))
 
+    # Deterministic lost-requirements tracing (Task 2): runs on the DEFAULT
+    # path, no flag, no LLM -- reuses the same events_by_id/failure-text
+    # plumbing --deep's judge already relies on, computed once per group in
+    # group_by_failure order (mirrors how judge_verdicts is threaded below).
+    events_by_id = {e.id: e for e in events}
+    lost_requirements: list[list[LostRequirement]] = [
+        trace_lost_requirements(
+            group, _generic_failure_description(failure_id, group, events_by_id), events_by_id,
+        )
+        for failure_id, group in group_by_failure(merged.corruption_candidates)
+    ]
+
     judge_verdicts: list[JudgeVerdict] | None = None
     if deep and merged.corruption_candidates:
-        events_by_id = {e.id: e for e in events}
         judge_verdicts = _run_judge(
             merged.corruption_candidates, judge_provider, judge_base_url, judge_model, judge_key_env,
             events_by_id=events_by_id,
@@ -115,12 +127,13 @@ def analyze(
         report = render_json(
             merged,
             judge_verdicts,
+            lost_requirements,
             engine_version=_engine_version(),
             config={"parsing": {"skipped": parse_result.skipped, "warnings": parse_result.warnings}},
         )
         text = report.model_dump_json(indent=2)
     else:
-        text = render_terminal(merged, judge_verdicts)
+        text = render_terminal(merged, judge_verdicts, lost_requirements)
 
     if output is not None:
         output.write_text(text, encoding="utf-8")

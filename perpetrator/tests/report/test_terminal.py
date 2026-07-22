@@ -4,6 +4,7 @@ import pytest
 
 from perpetrator.detectors import MergeResult
 from perpetrator.detectors.candidates import candidate_id
+from perpetrator.detectors.lost_requirements import LostRequirement
 from perpetrator.models import Evidence, JudgedCandidate, JudgeVerdict, RootCauseHypothesis
 from perpetrator.report.terminal import render_terminal
 
@@ -50,12 +51,15 @@ def test_merged_loop_corruption_is_not_tagged_deterministic():
     assert "not a deterministic fact" in out
 
 
-def test_corruption_candidate_without_deep_shows_run_deep_hint():
+def test_corruption_candidate_without_deep_shows_neutral_deep_hint():
     result = MergeResult(loop_findings=[], corruption_candidates=[_corruption_hypothesis()])
     out = render_terminal(result, judge_verdicts=None)
     assert "CANDIDATE" in out
     assert "beryllium prism" in out
-    assert "--deep not run" in out
+    # Judge demotion (Task 2): a neutral note, not an urging "Run --deep for
+    # causal analysis." -- --deep is an optional extra, not a missing piece.
+    assert "--deep (optional LLM ranking) was not run." in out
+    assert "Run --deep for causal analysis" not in out
     assert "judge rank" not in out  # no judge section at all when --deep never ran
 
 
@@ -76,7 +80,8 @@ def test_corruption_candidate_with_deep_shows_reasoning_and_caveat():
     out = render_terminal(result, judge_verdicts=[verdict])
     assert "Explains the material composition gap causally." in out
     assert "not a deterministic fact" in out
-    assert "--deep not run" not in out
+    assert "--deep (optional LLM ranking) was not run." not in out
+    assert "[EXPERIMENTAL] judge rank 1" in out  # Task 2: judge output is explicitly marked experimental
 
 
 def test_corruption_candidate_unranked_by_a_run_deep():
@@ -107,6 +112,7 @@ def test_single_group_renders_run_level_verdict_line_with_no_group_header():
     result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
     out = render_terminal(result, judge_verdicts=[verdict])
     assert "Judge verdict for this run: decisive" in out
+    assert "[EXPERIMENTAL] Judge verdict for this run: decisive" in out
     assert "Failure boom" not in out  # single group never gets a group header
 
 
@@ -119,6 +125,7 @@ def test_multi_group_prints_a_failure_line_per_group_with_its_own_verdict():
     out = render_terminal(result, judge_verdicts=[verdict_a, verdict_b])
     assert "Failure boom_a (1 candidate) -- judge verdict: decisive" in out
     assert "Failure boom_b (1 candidate) -- judge verdict: not decisive: ambiguous" in out
+    assert "[EXPERIMENTAL] Failure boom_a (1 candidate) -- judge verdict: decisive" in out
     assert "Judge verdict for this run:" not in out  # that line is the single-group form only
 
 
@@ -130,7 +137,7 @@ def test_multi_group_without_deep_prints_failure_line_with_no_verdict_clause():
     assert "Failure boom_a (1 candidate)" in out
     assert "Failure boom_b (1 candidate)" in out
     assert "judge verdict:" not in out
-    assert "--deep not run" in out
+    assert "--deep (optional LLM ranking) was not run." in out
 
 
 def test_handoff_line_names_the_recipient_not_the_downstream_failure():
@@ -213,3 +220,62 @@ def test_verdict_ranking_a_candidate_outside_its_own_group_is_not_honoured():
     out = render_terminal(result, judge_verdicts=[verdict_a, verdict_b])
     assert "leaked from group a" not in out
     assert "did not evaluate this specific candidate" in out
+
+
+# --- Task 2: deterministic lost-requirements section, per failure group ---
+
+def test_group_with_traced_requirements_renders_the_section():
+    candidate = _corruption_hypothesis_with_failure("sa", "architect", "boom")
+    requirements = [
+        LostRequirement(
+            identifier="stopwords.py", drop_count=11,
+            first_drop_candidate_id="sa->architect", first_drop_from_agent="sa", first_drop_to_agent="architect",
+        ),
+    ]
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
+    out = render_terminal(result, lost_requirements=[requirements])
+    assert "Lost requirements (deterministic)" in out
+    assert "stopwords.py" in out
+    assert "dropped on 11 handoff(s); first at sa -> architect" in out
+    assert "Failure text names no identifiers to trace." not in out
+
+
+def test_group_with_no_traced_identifiers_renders_the_honest_line():
+    candidate = _corruption_hypothesis_with_failure("sa", "architect", "boom")
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
+    out = render_terminal(result, lost_requirements=[[]])
+    assert "Lost requirements (deterministic)" in out
+    assert "Failure text names no identifiers to trace." in out
+
+
+def test_lost_requirements_omitted_entirely_renders_the_same_honest_line_as_an_empty_result():
+    """lost_requirements=None (a caller that never ran the tracing pass) must
+    render identically to an explicit empty list per group -- the tracing
+    rule genuinely has no other "off" state to distinguish (pairing.py's
+    align_lost_requirements_with_groups)."""
+    candidate = _corruption_hypothesis_with_failure("sa", "architect", "boom")
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
+    out = render_terminal(result, lost_requirements=None)
+    assert "Failure text names no identifiers to trace." in out
+
+
+def test_lost_requirements_with_unresolvable_agent_renders_honestly_not_the_literal_none():
+    candidate = _corruption_hypothesis_with_failure("sa", "architect", "boom")
+    requirements = [
+        LostRequirement(
+            identifier="cli.py", drop_count=1,
+            first_drop_candidate_id="ghost->architect", first_drop_from_agent=None, first_drop_to_agent="architect",
+        ),
+    ]
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
+    out = render_terminal(result, lost_requirements=[requirements])
+    assert "first at (unknown) -> architect" in out
+    assert "first at None ->" not in out
+
+
+def test_lost_requirements_count_mismatch_raises_value_error_naming_both_counts():
+    candidate_a = _corruption_hypothesis_with_failure("src_a", "dst_a", "boom_a")
+    candidate_b = _corruption_hypothesis_with_failure("src_b", "dst_b", "boom_b")
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate_a, candidate_b])
+    with pytest.raises(ValueError, match="1.*2|2.*1"):
+        render_terminal(result, lost_requirements=[[]])
