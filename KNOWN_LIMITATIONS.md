@@ -48,7 +48,7 @@ Fields whose consumers are written and correct, but which nothing upstream ever 
 
 ## 5. Scope boundaries, documented elsewhere
 
-Not repeated here in full: outcome recognition covers exactly the two conventions this project has built; the judge's causal-reasoning quality is validated on nemotron only, other providers being structurally supported but unbenchmarked. See `README.md` and the acceptance tests in `perpetrator/tests/test_cli.py`.
+Not repeated here in full: outcome recognition covers exactly the two conventions this project has built (plus standard `gen_ai.task.status` attributes, which work with no adapter at all); the `--deep` judge is experimental — three live runs on identical input produced three different verdicts, never ranking the known-injected candidate, and returned 5, 3, then 3 of 19 candidates despite the prompt requiring all be ranked; other providers are structurally supported but unbenchmarked, and no provider's judgment quality (including the default's) is established. Lost-requirement tracing requires a "talkative" failure — one whose own text names the missing identifier. See `README.md` and the acceptance tests in `perpetrator/tests/test_cli.py`.
 
 The one-shared-failure boundary is gone: `cli.py:_run_judge` now judges each D2 failure group independently via `group_by_failure`, sharing one client and one cache dict across the per-group `judge_candidates` calls. Measured over the project's corpus: the old one-description-per-run refusal fired on 10 of 10 candidate-producing corpus traces — `--deep` was executable on exactly one synthetic demo fixture. Grouping first removes the refusal entirely instead of loosening it.
 
