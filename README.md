@@ -8,7 +8,7 @@ Both statements are facts about the trace: reproducible, no LLM involved, checka
 
 ## See it work
 
-Real `perp analyze` output — default path, no LLM, no network — on a real corpus trace: a LangGraph multi-agent coding pipeline with a deliberately injected fault. At the `sa -> architect` handoff, `architect` received an exact 463-character prefix of `sa`'s 1854-character output — a deterministic head-cut with no truncation marker (mechanism verified against the captured trace itself, not application logs: `datasets/noob-corpus-v1/verify_fault_inject.py`, and the ground-truth check in `measure_judge_top1.py` re-measures this trace's 463-char exact prefix).
+Real `perp analyze` output — default path, no LLM, no network — on a real corpus trace: a LangGraph multi-agent coding pipeline with a deliberately injected fault. At the `sa -> architect` handoff, `architect` received an exact 463-character prefix of `sa`'s 1854-character output — a deterministic head-cut with no truncation marker (verified against the captured trace itself, not application logs: the ground-truth check in `datasets/noob-corpus-v1/measure_judge_top1.py` measures this trace's 463-char exact prefix; `verify_fault_inject.py` documents the same injection mechanism on a sibling trace of this corpus).
 
 ```bash
 perp analyze datasets/noob-corpus-v1/week2-fix-4-wordcount-inject.json
@@ -104,12 +104,12 @@ perp analyze path/to/trace.json --deep --judge-provider anthropic --judge-model 
 
 ## What makes this different
 
-Trace platforms (Langfuse, Arize Phoenix, AgentOps, LangSmith, ...) answer **"what happened?"** — they show you spans, execution graphs, cost, replay. None of them answer **"why?"** — none build a causal chain across agents. Perpetrator is a layer *on top* of that trace data, not a replacement for it: it doesn't collect, store, or dashboard anything.
+Trace platforms (Langfuse, Arize Phoenix, AgentOps, LangSmith, ...) show you **what happened** — spans, execution graphs, cost, replay. None of them make a deterministic statement about a failure: which agent looped, or where the thing the failure complains about was first dropped. Perpetrator is a layer *on top* of that trace data, not a replacement for it: it doesn't collect, store, or dashboard anything.
 
 | | Trace platforms | Perpetrator |
 |---|---|---|
-| Question | What happened? | Why did it fail? |
-| Output | Spans, timelines, cost | A causal chain, with evidence |
+| Question | What happened? | Did an agent loop? Where was the identifier the failure names first dropped? |
+| Output | Spans, timelines, cost | Two deterministic, human-checkable statements, with the evidence lined up — plus an unranked corruption-candidate set (LLM ranking optional and experimental) |
 | Confidence | — | **Calibrated**, not uniform: loops (D1) and lost requirements are reported as fact — deterministic, reproducible. Corruption candidates (D2) are an unranked evidence set; the optional LLM ranking on top is tagged `[EXPERIMENTAL]` in the output itself. |
 | Input | Your running system | The traces those platforms already collect |
 
