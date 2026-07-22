@@ -241,7 +241,7 @@ def _lost_requirements_for(merged, events_by_id):
 
     return [
         trace_lost_requirements(
-            group, cli_module._generic_failure_description(failure_id, group, events_by_id), events_by_id,
+            group, cli_module._full_failure_text(failure_id, group, events_by_id), events_by_id,
         )
         for failure_id, group in group_by_failure(merged.corruption_candidates)
     ]
@@ -653,3 +653,33 @@ def test_failure_description_truncates_to_the_documented_bound():
     description = _generic_failure_description("boom", [], {"boom": failing_event})
     assert len(description) == FAILURE_TEXT_MAX_CHARS
     assert description == long_text[:FAILURE_TEXT_MAX_CHARS]
+
+
+# --- Final-review Fix 1: the tracer must see the UNTRUNCATED failure text ---
+#
+# Measured (final reviewer): on week2-run-8-expense.json, failure group
+# 15452b88a8c7c90f's failure text is 2565 chars -- longer than
+# FAILURE_TEXT_MAX_CHARS (2000). Truncating it before it reaches
+# trace_lost_requirements silently drops 3 identifiers the failure text
+# genuinely names (get_exchange_rate, test_exchange, test_exchange.py). The
+# judge keeps the 2000-char bound (documented prompt symmetry); the tracer
+# must not.
+
+EXPENSE_CORPUS_TRACE = (
+    Path(__file__).parent.parent.parent / "datasets" / "noob-corpus-v1" / "week2-run-8-expense.json"
+)
+
+
+def test_analyze_lost_requirements_traces_identifiers_beyond_the_judge_truncation_bound():
+    result = runner.invoke(app, ["analyze", str(EXPENSE_CORPUS_TRACE)])
+    assert result.exit_code == 0, result.output + str(result.exception)
+
+    lines = result.output.splitlines()
+    start = next(i for i, line in enumerate(lines) if line == "Failure 15452b88a8c7c90f (16 candidates)")
+    end = next(i for i, line in enumerate(lines[start:], start) if line.startswith("┌"))
+    block = "\n".join(lines[start:end])
+
+    assert "get_exchange_rate" in block, (
+        "the failure text names get_exchange_rate beyond the judge's 2000-char bound -- "
+        "the tracer must see the full text, not a truncated one"
+    )

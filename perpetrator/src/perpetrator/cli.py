@@ -111,7 +111,7 @@ def analyze(
     events_by_id = {e.id: e for e in events}
     lost_requirements: list[list[LostRequirement]] = [
         trace_lost_requirements(
-            group, _generic_failure_description(failure_id, group, events_by_id), events_by_id,
+            group, _full_failure_text(failure_id, group, events_by_id), events_by_id,
         )
         for failure_id, group in group_by_failure(merged.corruption_candidates)
     ]
@@ -198,15 +198,22 @@ def _build_judge_client(
 
 
 # Bound applied to the failing event's own output text before it enters the
-# judge prompt. Matches context_corruption.py's lost_content truncation
+# judge prompt ONLY. Matches context_corruption.py's lost_content truncation
 # (detectors/context_corruption.py:184) -- the judge compares the MEANING of
 # lost content against what the failure was about (deep/prompt.py), so both
 # sides of that comparison are bounded alike rather than one dwarfing the
-# other.
+# other. This is prompt-token symmetry, not a property of the failure text
+# itself: trace_lost_requirements (the deterministic tracer) is a local,
+# offline, no-LLM computation with no token budget to respect, so it is
+# given _full_failure_text's UNTRUNCATED result instead. Measured (final
+# review, week2-run-8-expense.json failure group 15452b88a8c7c90f, failure
+# text 2565 chars): truncating the tracer's input the same way silently
+# dropped 3 identifiers the failure text genuinely names
+# (get_exchange_rate, test_exchange, test_exchange.py) past char 2000.
 FAILURE_TEXT_MAX_CHARS = 2000
 
 
-def _generic_failure_description(
+def _full_failure_text(
     failure_id: str | None,
     group: list[RootCauseHypothesis],
     events_by_id: dict[str, Event] | None = None,
@@ -216,8 +223,11 @@ def _generic_failure_description(
     week2-fix-4-wordcount-inject.json the failing event's output already
     holds a rich error_summary/report; task-failuretext-brief.md). Read off
     `events_by_id` (built by `analyze` from the trace it already parsed --
-    never re-parsed, never a global) rather than D2's Evidence, and truncated
-    to FAILURE_TEXT_MAX_CHARS.
+    never re-parsed, never a global) rather than D2's Evidence. Returned
+    UNTRUNCATED -- callers that need a bounded version (the judge prompt;
+    see FAILURE_TEXT_MAX_CHARS) truncate on top of this, this function never
+    does, so the one deterministic, no-LLM consumer (trace_lost_requirements)
+    can read the whole thing.
 
     Falls back to D2's status/outcome Evidence quote -- today's only
     generically-available description -- when no lookup was given, the
@@ -250,13 +260,26 @@ def _generic_failure_description(
         if failing_event is not None:
             text = failing_event.outputs.flat_text()
             if text:
-                return text[:FAILURE_TEXT_MAX_CHARS]
+                return text
 
     for c in group:
         for e in c.evidence:
             if e.field in FAILURE_EVIDENCE_FIELDS and e.event_id == failure_id:
                 return e.quote or f"Event {failure_id} reached a failure state."
     return f"Event {failure_id} reached a failure state."
+
+
+def _generic_failure_description(
+    failure_id: str | None,
+    group: list[RootCauseHypothesis],
+    events_by_id: dict[str, Event] | None = None,
+) -> str:
+    """The judge-prompt-bound view of _full_failure_text: truncated to
+    FAILURE_TEXT_MAX_CHARS for prompt symmetry with lost_content (see that
+    constant's comment). Use _full_failure_text directly for any consumer
+    that is not a judge prompt -- trace_lost_requirements in particular must
+    never go through this truncated wrapper."""
+    return _full_failure_text(failure_id, group, events_by_id)[:FAILURE_TEXT_MAX_CHARS]
 
 
 def _run_judge(
