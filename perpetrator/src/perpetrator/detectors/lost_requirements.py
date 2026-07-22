@@ -21,7 +21,22 @@ from perpetrator.models import Event, RootCauseHypothesis
 # meaning). Kept as named constants deliberately: an identifier shape is not
 # a tuning knob to grow ad hoc, it is a claim about what "the failure names
 # an identifier" means.
-SNAKE_CASE_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+")
+#
+# SNAKE_CASE_RE's leading char class is [A-Za-z_], not [A-Za-z]: measured
+# defect (corpus validation, week2-run-8-expense.json failure group
+# 94def9a7d2ce4a91) -- a letter-only leading class can't match the "_" that
+# starts a dunder name, so the match starts one character late and produces
+# a mid-token fragment instead of the real identifier ("__init__" ->
+# "init__", "__main__" -> "main__", "__name__" -> "name__", each a string
+# that does not exist anywhere in the source text as its own token).
+# Allowing a leading underscore lets "__init__" and "_private_name" match
+# whole. This does not change DOTTED_FILENAME_RE, whose leading class was
+# already [A-Za-z_] -- "__init__.py" already matched correctly, and after
+# this fix both "__init__" (snake) and "__init__.py" (dotted) are traced
+# side by side for the same reason "test_core" and "test_core.py" already
+# coexist for any name that is both a real identifier and a real filename
+# stem -- an accepted cosmetic duplicate, not a bug.
+SNAKE_CASE_RE = re.compile(r"[A-Za-z_][A-Za-z0-9]*_[A-Za-z0-9_]+")
 DOTTED_FILENAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\.[a-z]{1,4}\b")
 
 # Measured false positives, not a tuning knob -- kept short and each entry

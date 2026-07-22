@@ -63,6 +63,20 @@ def test_extracts_snake_case_identifiers():
     }
 
 
+def test_leading_underscore_dunder_names_match_whole_not_mid_token():
+    # measured defect (corpus validation, week2-run-8-expense.json group
+    # 94def9a7d2ce4a91): a snake_case shape requiring a leading LETTER splits
+    # "__init__" mid-token -- the leading "[A-Za-z]" can't match "_", so the
+    # match starts at the first letter after it, yielding "init__" (and
+    # likewise "main__", "name__" for __main__/__name__). Those are garbage:
+    # they don't exist anywhere in the source text as their own token.
+    identifiers = extract_identifiers("if __name__ == '__main__': call __init__ then _private_name")
+    assert identifiers == {"__name__", "__main__", "__init__", "_private_name"}
+    assert "init__" not in identifiers
+    assert "main__" not in identifiers
+    assert "name__" not in identifiers
+
+
 def test_extracts_dotted_filename_identifiers():
     assert extract_identifiers("edit cli.py and processor.py please") == {"cli.py", "processor.py"}
 
@@ -271,4 +285,47 @@ def test_traces_lost_requirements_on_the_fix4_wordcount_inject_corpus_group():
         f"expected >=3 of the 4 named identifiers to first-drop at sa -> architect, "
         f"got {sa_architect_hits}: "
         f"{ {i: (by_identifier[i].first_drop_from_agent, by_identifier[i].first_drop_to_agent) for i in named} }"
+    )
+
+
+def test_expense_corpus_group_emits_no_mid_dunder_garbage():
+    """Measured defect (corpus validation, Task 4): week2-run-8-expense.json's
+    failure group 94def9a7d2ce4a91 names __init__/__main__/__name__ in its
+    lost content, and before the leading-underscore fix SNAKE_CASE_RE (its
+    leading char class required a letter) matched only the mid-token
+    fragments init__/main__/name__ -- 3 of that group's 9 rendered rows,
+    none of which exist anywhere in the source text as their own token.
+    This is a straight regression guard on the real corpus data, not a
+    synthetic reproduction: it must find zero mid-dunder garbage identifiers
+    in the group's full traced output."""
+    from perpetrator.adapters import apply_outcome_policy, apply_transfer_policy
+    from perpetrator.adapters.langgraph import langgraph_transfer_policy
+    from perpetrator.cli import _combined_outcome_policy
+    from perpetrator.detectors import ContextCorruptionDetector, LoopDetector, merge_hypotheses
+    from perpetrator.detectors.candidates import group_by_failure
+    from perpetrator.extraction import extract_handoffs
+    from perpetrator.graph.builder import build_graph
+    from perpetrator.ingest import parse_trace_file
+
+    parse_result = parse_trace_file(CORPUS / "week2-run-8-expense.json")
+    events = apply_outcome_policy(parse_result.events, _combined_outcome_policy)
+    events = apply_transfer_policy(events, langgraph_transfer_policy)
+    graph = build_graph(events, extract_handoffs(events))
+    merged = merge_hypotheses(LoopDetector().detect(graph) + ContextCorruptionDetector().detect(graph))
+    groups = group_by_failure(merged.corruption_candidates)
+    events_by_id = {e.id: e for e in events}
+
+    expense_failure_id = "94def9a7d2ce4a91"
+    group = next(g for fid, g in groups if fid == expense_failure_id)
+    failure_text = events_by_id[expense_failure_id].outputs.flat_text()
+
+    result = trace_lost_requirements(group, failure_text, events_by_id)
+    traced_identifiers = {r.identifier for r in result}
+
+    assert traced_identifiers.isdisjoint({"init__", "main__", "name__"}), (
+        f"mid-dunder garbage identifiers leaked into the traced output: {traced_identifiers}"
+    )
+    assert {"__init__", "__init__.py"} <= traced_identifiers, (
+        "the whole dunder name (bare and dotted forms) must still be traced now that it matches correctly, "
+        f"got {traced_identifiers}"
     )
