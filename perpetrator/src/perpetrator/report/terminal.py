@@ -106,8 +106,13 @@ def _lost_requirements_block(requirements: list[LostRequirement]) -> str:
         lines.append(f"  {_NO_IDENTIFIERS_LINE}")
     else:
         for r in requirements:
+            # {identifier:<20} PADS a short identifier out to column 20 but
+            # adds nothing once the identifier is already >=20 chars (e.g. a
+            # redacted one, "[REDACTED:nvidia_key]" is 21) -- the literal
+            # space after the field, not the field's own padding, is what
+            # guarantees a separator from "dropped..." regardless of length.
             lines.append(
-                f"  {r.identifier:<20}dropped on {r.drop_count} handoff(s); "
+                f"  {r.identifier:<20} dropped on {r.drop_count} handoff(s); "
                 f"first at {_agent_label(r.first_drop_from_agent)} -> {_agent_label(r.first_drop_to_agent)}"
             )
     return "\n".join(lines)

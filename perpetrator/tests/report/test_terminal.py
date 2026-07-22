@@ -240,6 +240,27 @@ def test_group_with_traced_requirements_renders_the_section():
     assert "Failure text names no identifiers to trace." not in out
 
 
+def test_lost_requirement_row_separates_a_long_identifier_from_the_rest_of_the_line():
+    """Review finding (Minor): {identifier:<20} only PADS a short string; a
+    field already >=20 chars gets no padding at all, so a bare
+    pad-then-literal-text format glues the identifier straight onto
+    "dropped..." with zero separator. Reviewer-confirmed real trigger: a
+    redacted identifier ("[REDACTED:nvidia_key]") is 21 chars."""
+    long_identifier = "a_very_long_snake_case_identifier_name"
+    assert len(long_identifier) >= 20
+    requirements = [
+        LostRequirement(
+            identifier=long_identifier, drop_count=3,
+            first_drop_candidate_id="sa->architect", first_drop_from_agent="sa", first_drop_to_agent="architect",
+        ),
+    ]
+    candidate = _corruption_hypothesis_with_failure("sa", "architect", "boom")
+    result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
+    out = render_terminal(result, lost_requirements=[requirements])
+    assert f"{long_identifier} dropped on 3 handoff(s)" in out
+    assert f"{long_identifier}dropped" not in out
+
+
 def test_group_with_no_traced_identifiers_renders_the_honest_line():
     candidate = _corruption_hypothesis_with_failure("sa", "architect", "boom")
     result = MergeResult(loop_findings=[], corruption_candidates=[candidate])
