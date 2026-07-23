@@ -26,6 +26,21 @@ def _attr_value(attr: dict) -> str:
     return str(v.get("stringValue", v.get("intValue", v.get("boolValue", v))))
 
 
+def _finish_reasons(span: dict) -> list[str]:
+    """gen_ai.response.finish_reasons is an OTLP arrayValue (e.g. ["stop"]).
+    _attr_value deliberately does NOT unwrap arrayValue — its str(dict)
+    fallback shape is load-bearing elsewhere (the langgraph adapter's
+    dispatch-index regex matches it) — so the reasons are parsed here from
+    the raw span attribute instead."""
+    for attr in span.get("attributes", []):
+        if attr["key"] == "gen_ai.response.finish_reasons":
+            v = attr["value"]
+            if "arrayValue" in v:
+                return [item.get("stringValue", "") for item in v["arrayValue"].get("values", [])]
+            return [_attr_value(attr)]
+    return []
+
+
 def _attrs_by_key(span: dict) -> dict[str, str]:
     return {a["key"]: _attr_value(a) for a in span.get("attributes", [])}
 
@@ -153,6 +168,6 @@ def build_event(span: dict, by_id: dict[str, dict], trace_id: str) -> Event | No
         tokens_out=tokens_out,
         tokens_unreliable=in_unreliable or out_unreliable,
         cost_usd=None,  # spec 2: cost math is downstream and must skip unreliable events
-        status="error" if attrs.get("gen_ai.response.finish_reasons") == "error" else "ok",
+        status="error" if "error" in _finish_reasons(span) else "ok",
         attrs=attrs,
     )

@@ -65,6 +65,55 @@ def test_parse_trace_file_malformed_matched_span_skips_not_crashes(tmp_path):
     assert "KeyError" in result.warnings[0]
 
 
+def test_parse_trace_file_span_missing_spanid_skips_not_crashes(tmp_path):
+    """A span with no spanId at all (hand-edited or truncated export) used to
+    blow up the whole parse with a raw KeyError from the by_id index built
+    before the per-span protection. It must be handled like any other
+    per-span malformation: warning + skip, siblings still parsed."""
+    import orjson
+
+    span_json = {
+        "resourceSpans": [
+            {
+                "scopeSpans": [
+                    {
+                        "spans": [
+                            {
+                                # no spanId
+                                "traceId": "abc123",
+                                "name": "llm_call",
+                                "startTimeUnixNano": "1000000000",
+                                "endTimeUnixNano": "2000000000",
+                                "attributes": [
+                                    {"key": "gen_ai.input.messages", "value": {"stringValue": "[]"}}
+                                ],
+                            },
+                            {
+                                "spanId": "good_span",
+                                "traceId": "abc123",
+                                "name": "llm_call",
+                                "startTimeUnixNano": "1000000000",
+                                "endTimeUnixNano": "2000000000",
+                                "attributes": [
+                                    {"key": "gen_ai.input.messages", "value": {"stringValue": "[]"}}
+                                ],
+                            },
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+    trace = tmp_path / "no_spanid.json"
+    trace.write_text(orjson.dumps(span_json).decode("utf-8"), encoding="utf-8")
+
+    result = parse_trace_file(trace)
+    assert [e.id for e in result.events] == ["good_span"]
+    assert result.skipped == 1
+    assert len(result.warnings) == 1
+    assert "KeyError" in result.warnings[0]
+
+
 def parse_trace_file_text(tmp_path, text: str) -> list:
     """parse_trace_file over an in-memory payload, for tests that need to try
     several candidate payloads before picking one."""

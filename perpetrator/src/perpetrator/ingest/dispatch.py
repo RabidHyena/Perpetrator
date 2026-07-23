@@ -64,7 +64,10 @@ def _load_spans(path: Path) -> list[dict]:
 def parse_trace_file(path: Path) -> ParseResult:
     result = ParseResult()
     spans = _load_spans(path)
-    by_id = {s["spanId"]: s for s in spans}
+    # A span with no spanId cannot be indexed (or become an Event — the schema
+    # rows index span["spanId"] and fail inside the per-span protection below);
+    # excluding it here keeps that malformation per-span instead of fatal.
+    by_id = {s["spanId"]: s for s in spans if "spanId" in s}
 
     for span in spans:
         trace_id = span.get("traceId", "")
