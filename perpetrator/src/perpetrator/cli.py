@@ -47,7 +47,7 @@ _SDK_EXTRA = {"anthropic": "deep-anthropic"}
 
 @app.callback()
 def _callback() -> None:
-    """perp: causal-graph analysis for multi-agent LLM traces.
+    """perp: deterministic trace analysis for multi-agent LLM systems.
 
     Registering this callback is required for typer to keep "analyze" as
     a named subcommand (`perp analyze <trace>`) -- with only one
