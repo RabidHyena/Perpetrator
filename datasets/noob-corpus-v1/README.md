@@ -32,7 +32,6 @@ run-logs/*.log         raw stdout of the 10 week2-run-* pipeline invocations
 batch-report.md        narrative report of the capture batch, including how
                        the batch script itself crashed and why the runs are
                        unaffected
-label_manifest.py      the one-off script that wrote the `label` fields
 verify_fault_inject.py verification that the injected cut landed as specified
 analyze_batch.py       batch summary helper
 ```
